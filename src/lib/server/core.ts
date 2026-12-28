@@ -86,19 +86,33 @@ async function earnFor(uid: string): Promise<Earn> {
   };
 }
 
-/** Builds the full client state. With no user it returns the public view only. */
-export async function getState(uid: string | null): Promise<AppState> {
+type Shared = [Post[], Row[], Row[], Row[], Row | undefined, Row[]];
+let shared: { at: number; data: Promise<Shared> } | null = null;
+/** Call after any write so the next read is fresh on this server instance. */
+export const bustShared = () => { shared = null; };
+
+/** The part of the state that is the same for everyone. Cached for a few seconds to keep database load flat as traffic grows. */
+function sharedState(): Promise<Shared> {
+  if (shared && Date.now() - shared.at < 4000) return shared.data;
   const board = (since: string) => q(
     `select e.user_id, sum(e.points)::int as pts from point_events e join users u on u.id = e.user_id and not u.suspended ${since} group by e.user_id having sum(e.points) > 0 order by pts desc limit 50`,
   );
-  const [recent, trends, week, all, stats, newest] = await Promise.all([
+  const data = Promise.all([
     postsWhere('true', []),
     q(`select tag, count(*)::int as n from posts p join users au on au.id = p.author_id, unnest(p.tags) as tag where p.created_at > now() - interval '7 days' and not p.hidden and not au.suspended group by tag order by n desc, tag limit 8`),
     board(`where e.created_at >= date_trunc('week', now())`),
     board(''),
-    one(`select (select count(*) from users)::int as members, (select count(*) from posts where not hidden)::int as posts, coalesce((select sum(points) from point_events), 0)::int as points`),
-    q(`select id from users order by created_at desc limit 12`),
-  ]);
+    one(`select (select count(*) from users where not suspended)::int as members, (select count(*) from posts where not hidden)::int as posts, coalesce((select sum(points) from point_events), 0)::int as points`),
+    q(`select id from users where not suspended order by created_at desc limit 12`),
+  ]) as Promise<Shared>;
+  shared = { at: Date.now(), data };
+  data.catch(() => { shared = null; });
+  return data;
+}
+
+/** Builds the full client state. With no user it returns the public view only. */
+export async function getState(uid: string | null): Promise<AppState> {
+  const [recent, trends, week, all, stats, newest] = await sharedState();
 
   let posts = recent;
   let mine = { liked: [] as string[], reposted: [] as string[], bookmarked: [] as string[], following: [] as string[], muted: [] as string[] };

@@ -4,9 +4,16 @@ import '@fontsource-variable/instrument-sans/index.css';
 import './globals.css';
 import { Providers } from './providers';
 
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://yawp-psi.vercel.app';
+const DESCRIPTION = 'The social network built to share its token’s fees with the people who post, reply and show up.';
+
 export const metadata: Metadata = {
-  title: 'Yawp. Loud pays.',
-  description: 'A social network that shares the fees it receives with the people who make it worth opening.',
+  metadataBase: new URL(SITE),
+  title: { default: 'Yawp. Loud pays.', template: '%s | Yawp' },
+  description: DESCRIPTION,
+  applicationName: 'Yawp',
+  openGraph: { title: 'Yawp. Loud pays.', description: DESCRIPTION, url: SITE, siteName: 'Yawp', type: 'website' },
+  twitter: { card: 'summary_large_image', title: 'Yawp. Loud pays.', description: DESCRIPTION },
 };
 export const viewport: Viewport = { themeColor: '#0F0926', width: 'device-width', initialScale: 1 };
 

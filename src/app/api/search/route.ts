@@ -15,6 +15,14 @@ export async function GET(req: Request) {
     const users = await usersByIds([...posts.map((p) => p.authorId), ...comments.map((c) => c.authorId)]);
     return NextResponse.json({ users, posts, comments });
   }
+  // ?before=<ms> pages back through older yawps for the feed's "load older" button.
+  const before = Number(params.get('before'));
+  if (params.get('before') && Number.isFinite(before)) {
+    const posts = await postsWhere('p.created_at < to_timestamp($1::float8 / 1000)', [before], 100);
+    const comments = await commentsFor(posts.map((p) => p.id));
+    const users = await usersByIds([...posts.map((p) => p.authorId), ...comments.map((c) => c.authorId)]);
+    return NextResponse.json({ users, posts, comments, more: posts.length === 100 });
+  }
   const term = (params.get('q') ?? '').trim().toLowerCase().slice(0, 60);
   if (!term) return NextResponse.json({ users: [], posts: [] });
   const tag = term.startsWith('#') ? term.slice(1) : null;

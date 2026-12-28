@@ -58,6 +58,15 @@ export default function FeedPage() {
   const inTab = tab === 'For you' ? posts : posts.filter((p) => following.includes(p.authorId) || p.authorId === meId);
   const shown = inTab.filter((p) => p.createdAt <= cutoff || p.authorId === meId);
   const waiting = inTab.length - shown.length;
+  const merge = useStore((s) => s.merge);
+  const [more, setMore] = useState<'idle' | 'loading' | 'done'>('idle');
+  const oldest = posts.length ? posts[posts.length - 1].createdAt : 0;
+  const loadOlder = async () => {
+    setMore('loading');
+    const d = await fetch(`/api/search?before=${oldest}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (d) merge(d);
+    setMore(d && d.more ? 'idle' : 'done');
+  };
   const reveal = () => { setCutoff(Date.now()); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   return (
@@ -89,6 +98,9 @@ export default function FeedPage() {
           </motion.div>
         ))}
       </AnimatePresence>
+      {tab === 'For you' && posts.length >= 150 && more !== 'done' && (
+        <div className="flex justify-center p-6"><button className="btn-ghost" disabled={more === 'loading'} onClick={loadOlder}>{more === 'loading' ? 'Loading' : 'Load older yawps'}</button></div>
+      )}
     </>
   );
 }

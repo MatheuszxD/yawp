@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Bell, Bookmark, Check, ChevronDown, Coins, Compass, Copy, Flame, Heart, Home, MessageCircle, Repeat2, Target } from 'lucide-react';
+import { DAILY_MISSIONS } from '@/lib/gamification';
+import { timeAgo } from '@/lib/utils';
 import { REWARDS, TOKEN } from '@/lib/config';
 import { estimatePayout, poolFor } from '@/lib/rewards';
 import { useStore } from '@/lib/store';
@@ -48,31 +50,33 @@ function Phone({ children, className, tab }: { children: React.ReactNode; classN
   );
 }
 
-const SAMPLE = [
-  { name: 'Kofi Mensah', handle: 'ledgerlad', avatar: '/avatars/kofi.jpg', text: 'A fee is a toll. The question worth asking is who collects it and whether the road gets repaired.', time: '2m' },
-  { name: 'Dayo Okonkwo', handle: 'okonkwo', avatar: '/avatars/dayo.jpg', text: 'Liquidity is soup stock. Nobody orders it, nothing tastes right without it, and you only notice when the pot is empty.', time: '9m' },
-  { name: 'Yawp', handle: 'yawp', avatar: '', text: 'How points work: 20 for a yawp, 8 for a comment worth reading, 4 when someone engages with you.', time: '1h' },
-];
-
+/** Feed phone: the latest real yawps. Shows the app's own empty state until people post. */
 function FeedScreen() {
-  const [liked, setLiked] = useState<number[]>([]);
+  const users = useStore((s) => s.users);
+  const posts = useStore((s) => s.posts).filter((p) => p.text && users[p.authorId]).slice(0, 3);
   return (
     <>
-      <div className="flex items-center justify-between px-4 py-2"><LogoMark size={22} /><span className="num rounded-full bg-yolk px-2 py-0.5 text-[10px] font-bold text-night">{liked.length * REWARDS.actions.like.points} pts</span></div>
+      <div className="flex items-center px-4 py-2"><LogoMark size={22} /></div>
       <div className="flex border-b border-line text-center text-[11px] font-semibold"><span className="flex-1 border-b-2 border-yolk py-2">For you</span><span className="flex-1 py-2 text-dim">Following</span></div>
-      {SAMPLE.map((p, i) => {
-        const on = liked.includes(i);
+      {posts.length === 0 && (
+        <div className="flex flex-col items-center gap-2 px-6 pt-16 text-center">
+          <LogoMark size={40} />
+          <p className="font-display text-base font-bold">It is quiet in here</p>
+          <p className="text-[12px] text-dim">Nobody has posted yet. The first yawp is yours.</p>
+        </div>
+      )}
+      {posts.map((p) => {
+        const u = users[p.authorId];
         return (
-          <div key={p.handle} className="flex gap-2 border-b border-line px-3 py-3">
-            {p.avatar ? <Avatar seed={1} name={p.name} src={p.avatar} size={30} /> : <LogoMark size={30} />}
+          <div key={p.id} className="flex gap-2 border-b border-line px-3 py-3">
+            <Avatar seed={u.seed} name={u.name} src={u.avatar} size={30} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[11px]"><b>{p.name}</b> <span className="text-dim">@{p.handle} {p.time}</span></p>
-              <p className="mt-0.5 text-[12px] leading-snug">{p.text}</p>
-              <div className="mt-2 flex items-center gap-5 text-dim">
-                <MessageCircle size={13} /><Repeat2 size={13} />
-                <button aria-label="Like this sample yawp" aria-pressed={on} onClick={() => setLiked(on ? liked.filter((x) => x !== i) : [...liked, i])} className={clsx('flex items-center gap-1 text-[11px]', on && 'text-shout')}>
-                  <motion.span whileTap={{ scale: 0.6 }} animate={on ? { scale: [1, 1.5, 1] } : {}}><Heart size={13} fill={on ? 'currentColor' : 'none'} /></motion.span>{on ? 1 : ''}
-                </button>
+              <p className="truncate text-[11px]"><b>{u.name}</b> <span className="text-dim">@{u.handle} {timeAgo(p.createdAt)}</span></p>
+              <p className="mt-0.5 line-clamp-4 text-[12px] leading-snug">{p.text}</p>
+              <div className="num mt-2 flex items-center gap-5 text-[11px] text-dim">
+                <span className="flex items-center gap-1"><MessageCircle size={13} />{p.comments || ''}</span>
+                <span className="flex items-center gap-1"><Repeat2 size={13} />{p.reposts || ''}</span>
+                <span className="flex items-center gap-1"><Heart size={13} />{p.likes || ''}</span>
                 <Bookmark size={13} />
               </div>
             </div>
@@ -83,45 +87,44 @@ function FeedScreen() {
   );
 }
 
+/** Earn phone: the actual point rules from the app's settings. */
 function EarnScreen() {
+  const rules = (['post', 'comment', 'engagement', 'repost', 'like', 'checkin'] as const).map((k) => REWARDS.actions[k]);
   return (
-    <div className="space-y-2.5 p-3">
-      <p className="px-1 pt-1 font-display text-base font-bold">Earn</p>
-      <div className="grid grid-cols-2 gap-2">
-        {[['Today', '86'], ['This week', '412']].map(([l, v]) => <div key={l} className="rounded-2xl border border-line bg-surface p-3"><p className="text-[10px] text-dim">{l}</p><p className="num font-display text-xl font-extrabold">{v} <span className="text-[10px] text-dim">pts</span></p></div>)}
-      </div>
-      <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
-        <span className="relative grid h-12 w-12 place-items-center"><svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90"><circle cx="50" cy="50" r="42" fill="none" stroke="#23194E" strokeWidth="12" /><circle cx="50" cy="50" r="42" fill="none" stroke="#FFD60A" strokeWidth="12" strokeLinecap="round" pathLength={1} strokeDasharray="0.62 1" /></svg><b className="font-display">7</b></span>
-        <span><span className="block text-[10px] text-dim">Level and experience</span><b className="num font-display text-sm">4,580 XP</b></span>
-      </div>
-      <div className="rounded-2xl border border-line bg-surface p-3">
-        <p className="mb-2 text-[10px] text-dim">Points per day</p>
-        <div className="flex h-20 items-end gap-1">{[30, 48, 40, 66, 58, 82, 74, 96, 70, 88, 100, 92].map((h, i) => <span key={i} className="flex-1 rounded-t bg-yolk" style={{ height: `${h}%` }} />)}</div>
-      </div>
-      <div className="rounded-2xl border border-line bg-surface p-3"><div className="mb-1.5 flex justify-between text-[10px]"><span>Yawps today</span><span className="num text-dim">3 of 8</span></div><Meter value={3 / 8} /></div>
+    <div className="space-y-2 p-3">
+      <p className="px-1 pt-1 font-display text-base font-bold">How you earn</p>
+      {rules.map((r) => (
+        <div key={r.label} className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-3 py-2.5">
+          <span className="min-w-0"><span className="block truncate text-[11px] font-semibold">{r.label}</span><span className="num block text-[10px] text-dim">up to {r.dailyCap} a day</span></span>
+          <span className="num shrink-0 rounded-full bg-yolk px-2 py-0.5 text-[11px] font-bold text-night">+{r.points} pts</span>
+        </div>
+      ))}
+      <p className="px-1 text-[10px] text-dim">Points decide your share of each week’s pool.</p>
     </div>
   );
 }
 
+/** Missions phone: the real daily missions and what each one pays. */
 function MissionsScreen() {
   return (
-    <div className="space-y-2.5 p-3">
-      <p className="px-1 pt-1 font-display text-base font-bold">Missions</p>
+    <div className="space-y-2 p-3">
+      <p className="px-1 pt-1 font-display text-base font-bold">Daily missions</p>
       <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
-        <span className="grid h-11 w-11 place-items-center rounded-full bg-yolk text-night"><Flame size={20} /></span>
-        <span><b className="num font-display text-xl">6</b> <span className="text-xs">day streak</span><span className="mt-1 flex gap-1">{Array.from({ length: 7 }, (_, i) => <span key={i} className={clsx('h-1 w-4 rounded-full', i < 6 ? 'bg-yolk' : 'bg-raised')} />)}</span></span>
+        <span className="grid h-10 w-10 place-items-center rounded-full bg-yolk text-night"><Flame size={18} /></span>
+        <span className="text-[11px]"><b className="block">Check in every day</b><span className="text-dim">Keep a streak going for achievements</span></span>
       </div>
-      {[['Check in today', 1], ['Post one yawp', 1], ['Leave three comments', 0.66], ['Like five yawps', 0.4]].map(([t, v]) => (
-        <div key={t as string} className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface p-3">
-          <span className={clsx('grid h-7 w-7 shrink-0 place-items-center rounded-full text-[10px] font-bold', v === 1 ? 'bg-mint text-night' : 'bg-raised')}>{v === 1 ? <Check size={13} /> : `${Math.round((v as number) * 100)}%`}</span>
-          <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold">{t}</span><Meter value={v as number} tone={v === 1 ? 'mint' : 'yolk'} className="mt-1.5 !h-1" /></span>
+      {DAILY_MISSIONS.map((m) => (
+        <div key={m.id} className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface px-3 py-2.5">
+          <span className="h-5 w-5 shrink-0 rounded-full border border-line" />
+          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold">{m.title}</span>
+          <span className="num shrink-0 text-[10px] text-dim">+{m.xp} XP</span>
         </div>
       ))}
     </div>
   );
 }
 
-/** Three phones showing the feed, the earnings screen and missions. The feed one is interactive. */
+/** Three phones showing the live feed, the point rules and the daily missions. */
 export function HeroPhones() {
   return (
     <div className="relative mx-auto flex max-w-5xl items-end justify-center">

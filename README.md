@@ -37,10 +37,21 @@ Points and XP are granted on the server in `src/lib/server/actions.ts` and recor
 
 **Payouts are not implemented.** `PAYOUTS_LIVE` in `src/lib/config.ts` is `false`, so the app shows points and never a balance. Turning payouts on needs: a record of fees received per week, a payout job that signs transfers from a project wallet, and a public ledger page.
 
-## Before and after launch
+## Launch checklist
+
+Done in code:
+
+- No sample or demo content anywhere. Every number, post and profile on the site comes from the database.
+- Terms (`/terms`) and Privacy (`/privacy`) pages, linked from sign-up and the footer. Have a lawyer review them.
+- Share card (`/opengraph-image`), `robots.txt`, `sitemap.xml`, 404 and error pages, security headers.
+- Public state is cached for a few seconds per server instance; the feed pages back through older posts.
+
+Still to do by the team:
 
 - Set `NEXT_PUBLIC_TOKEN_CA`, chart and buy links in Vercel once the token exists, and fill `TOKEN.tokenomics` with the real allocation.
-- Confirm `NEXT_PUBLIC_COMMUNITY_SHARE_PCT` (default 50). The site states this number publicly.
-- There is no email verification, password reset or admin screen yet. Moderation is done in the database: set `posts.hidden` or `users.suspended`, and read the `reports` table.
+- Set `NEXT_PUBLIC_SITE_URL` to the final domain.
+- Confirm `NEXT_PUBLIC_COMMUNITY_SHARE_PCT` (default 50). The site and the Terms state this number publicly.
+- Email verification and email password reset need an email provider. Until then, members recover access through a linked wallet.
 - Attachments are stored in Postgres (4 MB limit). Move them to object storage as usage grows.
+- Payouts are not implemented (`PAYOUTS_LIVE = false`).
 - Get legal advice. Paying users from token fees touches securities, money transmission, tax and consumer law in most jurisdictions.

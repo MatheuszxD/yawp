@@ -12,6 +12,11 @@ export async function POST(req: Request) {
   if (!sameOrigin()) return fail('Request blocked.', 403);
   try {
     const b = await req.json();
+    // Occasional housekeeping so these tables do not grow forever.
+    if (Math.random() < 0.02) {
+      await q(`delete from sessions where expires_at < now()`);
+      await q(`delete from auth_log where created_at < now() - interval '2 days'`);
+    }
     if (b.mode === 'logout') { await endSession(); return NextResponse.json({ ok: true }); }
 
     const key = clientKey();

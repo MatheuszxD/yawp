@@ -219,8 +219,11 @@ export default function Landing() {
       </section>
 
       <footer className="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-6 px-5 py-10 text-sm text-dim">
-        <Logo size={28} />
-        <p className="max-w-2xl">The phone screens at the top show sample content. Rewards depend on fees the project actually receives and are never guaranteed. Memecoins are volatile and can lose all value. Nothing here is financial advice.</p>
+        <div className="space-y-3">
+          <Logo size={28} />
+          <nav className="flex gap-4" aria-label="Legal"><Link href="/terms" className="hover:text-ink">Terms</Link><Link href="/privacy" className="hover:text-ink">Privacy</Link><Link href="/token" className="hover:text-ink">${TOKEN.ticker}</Link></nav>
+        </div>
+        <p className="max-w-2xl">Rewards depend on fees the project actually receives and are never guaranteed. Memecoins are volatile and can lose all value. Nothing here is financial advice.</p>
       </footer>
     </div>
   );

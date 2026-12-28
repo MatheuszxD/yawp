@@ -81,6 +81,7 @@ export function AuthScreen({ mode }: { mode: 'signup' | 'login' }) {
           }}
         />
         {mode === 'signup' && <p className="mt-2 text-center text-xs text-dim">With a wallet you only need a display name and a handle. No email or password.</p>}
+        {mode === 'signup' && <p className="mt-4 text-center text-xs text-dim">By creating an account you confirm you are 18 or older and agree to the <Link href="/terms" className="text-accent hover:underline">Terms</Link> and <Link href="/privacy" className="text-accent hover:underline">Privacy Policy</Link>.</p>}
 
         <p className="mt-5 text-center text-sm text-dim">
           {mode === 'signup' ? <>Already on Yawp? <Link href="/login" className="font-semibold text-accent hover:underline">Log in</Link></> : <>New here? <Link href="/signup" className="font-semibold text-accent hover:underline">Create an account</Link></>}

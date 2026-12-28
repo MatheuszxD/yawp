@@ -11,14 +11,14 @@ const u = (id: string, handle: string, name: string, bio: string, seed: number, 
 
 export const MOCK_USERS: User[] = [
   u('u1', 'marisol', 'Marisol Vega', 'Field recordist. I post sounds you can read.', 11, 14, 96, 48200, 9120, ['og', 'top10'], true),
-  u('u2', 'okonkwo', 'Dayo Okonkwo', 'Explains markets with kitchen metaphors.', 23, 12, 91, 31800, 8440, ['top10', 'builder'], true),
+  { ...u('u2', 'okonkwo', 'Dayo Okonkwo', 'Explains markets with kitchen metaphors.', 23, 12, 91, 31800, 8440, ['top10', 'builder'], true), avatar: '/avatars/okonkwo.jpg' },
   { ...u('u3', 'tinybanger', 'tiny banger', 'One sentence. No notes.', 37, 11, 88, 27400, 7985, ['top10']), avatar: '/avatars/tinybanger.jpg' },
   u('u4', 'hanae', 'Hanae Mori-Lind', 'Type designer. Opinions about the letter g.', 41, 10, 93, 19650, 6610, ['og']),
   u('u5', 'rustbelt', 'Rust Belt Ray', 'Bike repair, union history, soup.', 58, 9, 85, 12100, 5320, ['streak30']),
   u('u6', 'solmate', 'Inês Carvalho', 'Solana dev. Ships on Fridays, regrets on Mondays.', 62, 9, 90, 15800, 5105, ['builder', 'mod'], true),
   u('u7', 'quietriot', 'Quiet Riot Club', 'A book club that got out of hand.', 74, 8, 82, 8900, 4420, ['streak30']),
   u('u8', 'zuzu', 'Zuzana Petrak', 'Illustrator. Mostly frogs.', 89, 7, 87, 22300, 3980, ['og']),
-  u('u9', 'ledgerlad', 'Kofi Mensah', 'Reads the fee reports so you do not have to.', 97, 7, 94, 6400, 3310, ['mod']),
+  { ...u('u9', 'ledgerlad', 'Kofi Mensah', 'Reads the fee reports so you do not have to.', 97, 7, 94, 6400, 3310, ['mod']), avatar: '/avatars/ledgerlad.jpg' },
   u('u10', 'nightbus', 'night bus', 'Overheard on public transport.', 103, 6, 79, 14700, 2875, []),
   u('u11', 'pilar', 'Pilar Antunes', 'Learning to cook, loudly.', 115, 3, 64, 940, 610, ['newcomer']),
 ];

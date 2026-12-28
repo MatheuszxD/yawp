@@ -303,7 +303,7 @@ export const useStore = create<State>()(
       };
     },
     {
-      name: 'yawp-demo-v2',
+      name: 'yawp-demo-v3',
       partialize: (s) => {
         const { toasts, burst, ...rest } = s;
         // Uploaded media uses in-memory object URLs, which do not survive a reload.

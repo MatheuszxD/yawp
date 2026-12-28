@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { Dices, ImageUp, LogOut, Trash2 } from 'lucide-react';
 import { ThemeToggle } from '@/components/shell';
 import { Avatar, GenArt, PageHeader } from '@/components/ui';
-import { WalletButton } from '@/components/wallet';
+import { PasswordForm, WalletButton } from '@/components/wallet';
 import { useMe, useStore } from '@/lib/store';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -83,8 +83,12 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Wallet">
-        <p className="mb-3 text-sm text-dim">Rewards will be sent to the wallet connected here. Yawp only stores your public address and never asks for a seed phrase or private key.</p>
+        <p className="mb-3 text-sm text-dim">Link a wallet to log in with it and to receive future payouts. Yawp only stores your public address and never asks for a seed phrase or private key.</p>
         <WalletButton />
+      </Section>
+
+      <Section title="Password">
+        <PasswordForm />
       </Section>
 
       <Section title="Safety">

@@ -26,6 +26,14 @@ export function SolanaProviders({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Universal links that reopen the current page inside a wallet app's built-in browser. */
+function deepLink(app: 'phantom' | 'solflare') {
+  if (typeof window === 'undefined') return '#';
+  const url = encodeURIComponent(window.location.href);
+  const ref = encodeURIComponent(window.location.origin);
+  return app === 'phantom' ? `https://phantom.app/ul/browse/${url}?ref=${ref}` : `https://solflare.com/ul/v1/browse/${url}?ref=${ref}`;
+}
+
 export type Proof = { address: string; nonce: string; signature: string };
 
 /**
@@ -85,9 +93,15 @@ export function useWalletProof(onProof: (proof: Proof) => void | Promise<void>, 
           </button>
         ))}
         {installed.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-line p-4 text-sm text-dim">
-            No Solana wallet was found in this browser. Install Phantom, Solflare or Backpack, then reload this page. On a phone, open this site inside your wallet app’s browser.
-          </p>
+          <>
+            <p className="rounded-2xl border border-dashed border-line p-4 text-sm text-dim">
+              No Solana wallet was found in this browser. On a computer, install Phantom, Solflare or Backpack and reload. On a phone, open Yawp inside your wallet app:
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <a className="btn-ghost" href={deepLink('phantom')}>Open in Phantom</a>
+              <a className="btn-ghost" href={deepLink('solflare')}>Open in Solflare</a>
+            </div>
+          </>
         )}
         <p className="flex gap-2 pt-2 text-xs text-dim">
           <ShieldCheck size={16} className="shrink-0 text-mint" />
@@ -116,6 +130,40 @@ export function WalletAuthButton({ mode, profile, onError, onDone }: {
       </button>
       {pickerModal}
     </>
+  );
+}
+
+/** Set or change the password. Members who forgot it can confirm with their linked wallet instead. */
+export function PasswordForm() {
+  const hasPassword = useStore((s) => s.earn?.hasPassword ?? false);
+  const linked = useStore((s) => s.earn?.wallet ?? null);
+  const { act, toast } = useStore.getState();
+  const current = useRef<HTMLInputElement>(null);
+  const next = useRef<HTMLInputElement>(null);
+  const clear = () => { if (current.current) current.current.value = ''; if (next.current) next.current.value = ''; };
+  const { start, busy, pickerModal } = useWalletProof(async (proof) => {
+    if (await act('password', { ...proof, next: next.current?.value ?? '' })) clear();
+  }, (m) => toast(m, 'warn'));
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (await act('password', { current: current.current?.value ?? '', next: next.current?.value ?? '' })) clear();
+  };
+  const viaWallet = () => {
+    if ((next.current?.value ?? '').length < 8) return toast('Type a new password of at least 8 characters first.', 'warn');
+    start('link');
+  };
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      {hasPassword && <label className="block text-sm text-dim">Current password<input ref={current} className="input mt-1" type="password" autoComplete="current-password" /></label>}
+      <label className="block text-sm text-dim">New password<input ref={next} className="input mt-1" type="password" minLength={8} required autoComplete="new-password" /></label>
+      <div className="flex flex-wrap gap-2">
+        {hasPassword && <button className="btn-primary">Change password</button>}
+        {linked && <button type="button" className={hasPassword ? 'btn-ghost' : 'btn-primary'} disabled={busy} onClick={viaWallet}>{hasPassword ? 'Forgot it? Confirm with wallet' : 'Set password with wallet'}</button>}
+      </div>
+      {!hasPassword && !linked && <p className="text-sm text-dim">Link a wallet first to set a password.</p>}
+      <p className="text-xs text-dim">{hasPassword ? 'If you forget your password, a linked wallet lets you set a new one.' : 'A password lets you log in with your username when your wallet is not at hand.'}</p>
+      {pickerModal}
+    </form>
   );
 }
 

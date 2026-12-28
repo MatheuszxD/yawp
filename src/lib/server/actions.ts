@@ -5,6 +5,7 @@ import { levelFromXp, reputationMultiplier } from '../rewards';
 import type { ActionKind, Burst, Post } from '../types';
 import { extractTags } from '../utils';
 import { one, q } from './db';
+import { hashPassword, verifyPassword } from './auth';
 import { checkChallenge, userByWallet } from './wallet';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -214,6 +215,19 @@ const handlers: Record<string, (me: string, p: any) => Promise<Result | void>> =
     if (owner && owner.id !== me) throw new Fail('That wallet is already linked to another account.');
     await q(`update users set wallet = $2 where id = $1`, [me, p.address]);
     return { toast: { text: 'Wallet linked. You can now log in with it.', tone: 'ok' } };
+  },
+
+  /** Sets or changes the password. Needs the current password, or a fresh signature from the linked wallet (for a forgotten password). */
+  async password(me, p) {
+    const next = typeof p.next === 'string' ? p.next : '';
+    if (next.length < 8 || next.length > 200) throw new Fail('Use a password of at least 8 characters.');
+    const u = await one(`select pass_hash, wallet from users where id = $1`, [me]);
+    if (!u) throw new Fail('Account not found.');
+    const byWallet = !!p.nonce && !!u.wallet && p.address === u.wallet && (await checkChallenge(p.address, p.nonce, p.signature)) === 'link';
+    const byPassword = !!u.pass_hash && typeof p.current === 'string' && (await verifyPassword(p.current, u.pass_hash));
+    if (!byWallet && !byPassword) throw new Fail(u.pass_hash ? 'The current password is wrong.' : 'Confirm with your linked wallet to set a password.');
+    await q(`update users set pass_hash = $2 where id = $1`, [me, await hashPassword(next)]);
+    return { toast: { text: 'Password saved.', tone: 'ok' } };
   },
 
   async report(me, p) {

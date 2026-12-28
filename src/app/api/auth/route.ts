@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       if (!isAddress(b.address)) return fail('That is not a valid Solana address.');
       const purpose = b.purpose === 'signup' ? 'signup' : b.purpose === 'link' ? 'link' : 'login';
       const recent = await one(`select count(*)::int as n from auth_log where kind = 'nonce' and key = $1 and created_at > now() - interval '1 hour'`, [key]);
-      if (Number(recent?.n ?? 0) >= 40) return fail('Too many attempts. Try again in an hour.', 429);
+      if (Number(recent?.n ?? 0) >= 300) return fail('Too many attempts. Try again in an hour.', 429);
       await q(`insert into auth_log (kind, key) values ('nonce', $1)`, [key]);
       return NextResponse.json(await issueChallenge(b.address, purpose));
     }
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
       }
       if (purpose !== 'signup') return fail('No Yawp account uses this wallet yet. Create one on the sign-up page.', 404);
       if (String(b.website ?? '') !== '' || Number(b.elapsed ?? 0) < 1500) return fail('That was too fast for a human. Wait a moment and try again.');
-      if ((await signupsToday()) >= 5) return fail('Too many accounts were created from this network today. Try again tomorrow.', 429);
+      if ((await signupsToday()) >= 25) return fail('Too many accounts were created from this network today. Try again tomorrow.', 429);
       const profile = await checkProfile();
       if ('error' in profile) return fail(profile.error!);
       const user = await one(
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return fail('Enter a valid email address.');
       // Bot checks: hidden field must be empty, the form must take a human amount of time, and sign-ups per network are limited.
       if (String(b.website ?? '') !== '' || Number(b.elapsed ?? 0) < 1500) return fail('That was too fast for a human. Wait a moment and try again.');
-      if ((await signupsToday()) >= 5) return fail('Too many accounts were created from this network today. Try again tomorrow.', 429);
+      if ((await signupsToday()) >= 25) return fail('Too many accounts were created from this network today. Try again tomorrow.', 429);
       const profile = await checkProfile();
       if ('error' in profile) return fail(profile.error!);
       if (password.length < 8 || password.length > 200) return fail('Use a password of at least 8 characters.');
@@ -88,13 +88,17 @@ export async function POST(req: Request) {
       // Accepts an email address or a username (with or without the @).
       const id = String(b.email ?? '').trim().toLowerCase().slice(0, 200);
       if (!id) return fail('Enter your email or username.');
-      const fails = await one(`select count(*)::int as n from auth_log where kind = 'login_fail' and key = $1 and created_at > now() - interval '15 minutes'`, [id]);
-      if (Number(fails?.n ?? 0) >= 8) return fail('Too many attempts. Wait 15 minutes and try again.', 429);
+      // Throttle per account-and-network, so one person cannot lock someone else out, plus a wider cap per network.
+      const failKey = id + '|' + key;
+      const fails = await one(
+        `select count(*) filter (where key = $1)::int as mine, count(*) filter (where key like $2)::int as network
+         from auth_log where kind = 'login_fail' and created_at > now() - interval '15 minutes' and (key = $1 or key like $2)`, [failKey, '%|' + key]);
+      if (Number(fails?.mine ?? 0) >= 8 || Number(fails?.network ?? 0) >= 40) return fail('Too many attempts. Wait 15 minutes and try again.', 429);
       const user = id.includes('@') && id.indexOf('@') > 0
         ? await one(`select id, pass_hash, suspended from users where lower(email) = $1`, [id])
         : await one(`select id, pass_hash, suspended from users where lower(handle) = $1`, [id.replace(/^@/, '')]);
       if (!user || !(await verifyPassword(password, user.pass_hash))) {
-        await q(`insert into auth_log (kind, key) values ('login_fail', $1)`, [id]);
+        await q(`insert into auth_log (kind, key) values ('login_fail', $1)`, [failKey]);
         return fail('Wrong username, email or password.', 401);
       }
       if (user.suspended) return fail('This account is suspended.', 403);

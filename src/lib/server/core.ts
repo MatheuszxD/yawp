@@ -16,8 +16,8 @@ const POST_SQL = `
   select p.id, p.author_id, p.body, p.media_id, p.media_type, p.tags, ${TS('p.created_at')} as ts,
     (select count(*) from likes l where l.post_id = p.id)::int as likes,
     (select count(*) from reposts r where r.post_id = p.id)::int as reposts,
-    (select count(*) from comments c where c.post_id = p.id)::int as comments
-  from posts p`;
+    (select count(*) from comments c join users cu on cu.id = c.author_id where c.post_id = p.id and not cu.suspended)::int as comments
+  from posts p join users au on au.id = p.author_id`;
 
 export const mapUser = (r: Row): User => ({
   id: r.id, handle: r.handle, name: r.name, bio: r.bio, seed: r.seed, banner: r.banner, avatar: r.avatar ?? undefined,
@@ -42,19 +42,19 @@ export async function usersByIds(list: Iterable<string>) {
 export async function commentsFor(postIds: string[]) {
   if (!postIds.length) return [];
   return (await q(
-    `select c.id, c.post_id, c.author_id, c.body, ${TS('c.created_at')} as ts from comments c
-     where c.post_id::text in ${IN(1)} order by c.created_at asc limit 800`, [ids(postIds)],
+    `select c.id, c.post_id, c.author_id, c.body, ${TS('c.created_at')} as ts from comments c join users cu on cu.id = c.author_id
+     where not cu.suspended and c.post_id::text in ${IN(1)} order by c.created_at asc limit 800`, [ids(postIds)],
   )).map(mapComment);
 }
 
 export const postsWhere = async (where: string, params: unknown[], limit = 150) =>
-  (await q(`${POST_SQL} where not p.hidden and ${where} order by p.created_at desc limit ${limit}`, params)).map(mapPost);
+  (await q(`${POST_SQL} where not p.hidden and not au.suspended and ${where} order by p.created_at desc limit ${limit}`, params)).map(mapPost);
 
 const KINDS: ActionKind[] = ['post', 'comment', 'like', 'repost', 'checkin', 'engagement'];
 
 async function earnFor(uid: string): Promise<Earn> {
   const [u, sums, counters, claims, ledger, series, rank] = await Promise.all([
-    one(`select xp, streak, wallet, achievements, (last_check_in = (now() at time zone 'utc')::date) as checked from users where id = $1`, [uid]),
+    one(`select xp, streak, wallet, achievements, (pass_hash is not null) as has_password, (last_check_in = (now() at time zone 'utc')::date) as checked from users where id = $1`, [uid]),
     one(`select
            coalesce(sum(points) filter (where created_at >= date_trunc('day', now())), 0)::int as today,
            coalesce(sum(points) filter (where created_at >= date_trunc('week', now())), 0)::int as week,
@@ -82,19 +82,19 @@ async function earnFor(uid: string): Promise<Earn> {
     streak: Number(u?.streak ?? 0), checkedInToday: !!u?.checked, counters: count,
     claimed: claims.map((c) => c.mission_id), achievements: u?.achievements ?? [],
     ledger: ledger.map((e): RewardEvent => ({ id: String(e.id), kind: e.kind, label: e.label, points: Number(e.points), xp: Number(e.xp), createdAt: Number(e.ts) })),
-    series: days, rank: Number(rank?.rank ?? 1), wallet: u?.wallet ?? null,
+    series: days, rank: Number(rank?.rank ?? 1), wallet: u?.wallet ?? null, hasPassword: !!u?.has_password,
   };
 }
 
 /** Builds the full client state. With no user it returns the public view only. */
 export async function getState(uid: string | null): Promise<AppState> {
   const board = (since: string) => q(
-    `select user_id, sum(points)::int as pts from point_events ${since} group by user_id having sum(points) > 0 order by pts desc limit 50`,
+    `select e.user_id, sum(e.points)::int as pts from point_events e join users u on u.id = e.user_id and not u.suspended ${since} group by e.user_id having sum(e.points) > 0 order by pts desc limit 50`,
   );
   const [recent, trends, week, all, stats, newest] = await Promise.all([
     postsWhere('true', []),
-    q(`select tag, count(*)::int as n from posts p, unnest(p.tags) as tag where p.created_at > now() - interval '7 days' and not p.hidden group by tag order by n desc, tag limit 8`),
-    board(`where created_at >= date_trunc('week', now())`),
+    q(`select tag, count(*)::int as n from posts p join users au on au.id = p.author_id, unnest(p.tags) as tag where p.created_at > now() - interval '7 days' and not p.hidden and not au.suspended group by tag order by n desc, tag limit 8`),
+    board(`where e.created_at >= date_trunc('week', now())`),
     board(''),
     one(`select (select count(*) from users)::int as members, (select count(*) from posts where not hidden)::int as posts, coalesce((select sum(points) from point_events), 0)::int as points`),
     q(`select id from users order by created_at desc limit 12`),

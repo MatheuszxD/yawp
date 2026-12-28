@@ -41,7 +41,7 @@ export interface Earn {
   claimed: string[]; achievements: string[];
   ledger: RewardEvent[];
   series: { day: string; points: number; engagement: number }[];
-  rank: number; wallet: string | null;
+  rank: number; wallet: string | null; hasPassword: boolean;
 }
 
 /** Everything the client needs, returned by GET /api/state. */

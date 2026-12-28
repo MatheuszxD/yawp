@@ -2,7 +2,7 @@
 
 **Loud pays.** A social network built to share the fees its memecoin generates with the people who post, reply and show up.
 
-Live at https://yawp-psi.vercel.app. Pushes to `main` deploy automatically on Vercel.
+Live at https://www.yawpsocial.fun. Pushes to `main` deploy automatically on Vercel.
 
 ## Run it locally
 

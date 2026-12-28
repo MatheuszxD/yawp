@@ -24,6 +24,8 @@ export function AuthScreen({ mode }: { mode: 'signup' | 'login' }) {
   const started = useRef(Date.now());
 
   useEffect(() => { if (ready && meId) router.replace('/feed'); }, [ready, meId, router]);
+  // A handle picked on the landing page arrives as ?handle=...
+  useEffect(() => { const h = new URLSearchParams(window.location.search).get('handle'); if (h) setHandle(h.replace(/[^a-z0-9_]/gi, '').slice(0, 20)); }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

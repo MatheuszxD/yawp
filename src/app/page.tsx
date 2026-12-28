@@ -2,22 +2,29 @@
 
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { ShieldCheck } from 'lucide-react';
-import { Faq, HeroDemo, PoolCalculator, Previews, SoundField } from '@/components/landing';
+import { useEffect, useState } from 'react';
+import clsx from 'clsx';
+import { Coins, Heart, MessageCircle, MessagesSquare, PenLine, Repeat2, ShieldCheck } from 'lucide-react';
+import { ContractLine, Faq, HandleClaim, HeroPhones, PoolCalculator, Sky } from '@/components/landing';
 import { ThemeToggle } from '@/components/shell';
-import { Avatar, CountUp, Logo, LogoMark, Rings } from '@/components/ui';
+import { Avatar, CountUp, Logo, LogoMark } from '@/components/ui';
 import { PAYOUTS_LIVE, REWARDS, TOKEN } from '@/lib/config';
 import { useStore } from '@/lib/store';
-
-const HEADLINE = ['Stop', 'posting', 'for', 'free.'];
+import { compact, timeAgo } from '@/lib/utils';
 
 const EARN = (['post', 'comment', 'engagement', 'checkin'] as const).map((k) => REWARDS.actions[k]);
+
+const FEATURES = [
+  { icon: PenLine, title: 'Post like anywhere else', body: 'Text, images, video and GIFs. Comments, reposts, bookmarks, tags and search.' },
+  { icon: MessagesSquare, title: 'Talk to people', body: 'Follow who you like, get notified when they answer, and message them directly.' },
+  { icon: Coins, title: 'Earn for showing up', body: 'Every yawp, useful comment and daily check-in adds points, levels and streaks.' },
+];
 
 const GUARDS = [
   ['Daily limits', 'Every action has a daily ceiling. Past it you can still post, you just stop earning.'],
   ['Reputation', 'New and low-trust accounts earn at a reduced rate until they build a record.'],
   ['Bot and spam checks', 'Duplicate posts, link floods and scripted sign-ups are blocked before they score.'],
-  ['Public records', 'Fees received, the pool and every payout are published each week.'],
+  ['Public records', 'Fees received, the pool and every payout will be published each week.'],
 ];
 
 const FAQ = [
@@ -29,66 +36,106 @@ const FAQ = [
   { q: 'Is my wallet safe?', a: 'Connecting shares only your public address. Yawp never asks for a seed phrase or private key, and nobody from the team will message you asking for one.' },
 ];
 
-const BAND = ['Loud pays', 'Post', 'Reply', 'Show up', 'Earn points', 'Keep your streak', 'Climb the board'];
-
 export default function Landing() {
   const stats = useStore((s) => s.stats);
   const users = useStore((s) => s.users);
+  const latest = useStore((s) => s.posts).filter((p) => p.text && users[p.authorId]).slice(0, 3);
   const top = useStore((s) => s.leaderboard.week).map((r) => ({ u: users[r.userId], pts: r.pts })).filter((r) => r.u).slice(0, 5);
   const meId = useStore((s) => s.meId);
   const join = meId ? '/feed' : '/signup';
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 40);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+
   return (
     <div className="overflow-x-clip">
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-line/60 bg-bg/75 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3">
-          <Link href="/" aria-label="Yawp home"><Logo /></Link>
-          <nav className="hidden items-center gap-7 text-sm text-dim md:flex" aria-label="Sections">
-            <a href="#pool" className="hover:text-ink">How it pays</a>
-            <a href="#inside" className="hover:text-ink">Inside the app</a>
-            <Link href="/token" className="hover:text-ink">${TOKEN.ticker}</Link>
-            <a href="#faq" className="hover:text-ink">Questions</a>
+      <header className={clsx('fixed inset-x-0 top-0 z-40 transition-colors duration-300', scrolled ? 'border-b border-line bg-bg/85 text-ink backdrop-blur-xl' : 'text-white')}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
+          <Link href="/" aria-label="Yawp home"><Logo size={30} /></Link>
+          <nav className="hidden items-center gap-7 text-sm font-medium opacity-90 md:flex" aria-label="Sections">
+            <a href="#how" className="hover:opacity-70">How it works</a>
+            <a href="#pool" className="hover:opacity-70">Rewards</a>
+            <Link href="/token" className="hover:opacity-70">${TOKEN.ticker}</Link>
+            <Link href="/leaderboard" className="hover:opacity-70">Leaderboard</Link>
+            <a href="#faq" className="hover:opacity-70">Questions</a>
           </nav>
           <div className="flex items-center gap-1">
-            <ThemeToggle />
-            {!meId && <Link href="/login" className="btn-quiet hidden sm:inline-flex">Log in</Link>}
-            <Link href={join} className="btn-primary">{meId ? 'Open app' : 'Join Yawp'}</Link>
+            {scrolled && <ThemeToggle />}
+            {!meId && <Link href="/login" className="btn !px-4 !py-2 hover:opacity-70">Log in</Link>}
+            <Link href={join} className="btn bg-yolk !px-5 !py-2 text-night hover:brightness-95">{meId ? 'Open app' : 'Join Yawp'}</Link>
           </div>
         </div>
       </header>
 
-      <section className="relative min-h-[100svh] pt-28">
-        <SoundField />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-5 pb-24 lg:grid-cols-[1.15fr_.85fr]">
-          <div>
-            <h1 className="font-display text-[clamp(3.6rem,11.5vw,9.5rem)] font-extrabold leading-[.86] tracking-[-0.045em]">
-              {HEADLINE.map((w, i) => (
-                <span key={w} className="inline-block overflow-hidden pb-[.08em] pr-[.22em] align-top">
-                  <motion.span className="inline-block" initial={{ y: '110%', rotate: 8 }} animate={{ y: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 110, damping: 15, delay: 0.1 + i * 0.09 }}>{w}</motion.span>
-                </span>
-              ))}
-            </h1>
-            <motion.p className="mt-7 max-w-xl text-lg text-dim sm:text-xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }}>
-              {PAYOUTS_LIVE ? 'Yawp is a social network that shares the fees its token earns with the people who post, reply and show up. Paid weekly, only from money that actually arrived.' : 'Yawp is a social network built to share the fees its token earns with the people who post, reply and show up. Points start counting today. Payouts open after the token launches.'}
-            </motion.p>
-            <motion.div className="mt-9 flex flex-wrap gap-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }}>
-              <Link href={join} className="btn-primary !px-8 !py-4 text-base">{meId ? 'Open your feed' : 'Create your account'}</Link>
-              <a href="#pool" className="btn-ghost !px-8 !py-4 text-base">See how the pool works</a>
-            </motion.div>
-          </div>
-          <HeroDemo />
+      <section className="relative overflow-hidden pt-28 text-center text-white sm:pt-32">
+        <Sky />
+        <div className="relative mx-auto max-w-3xl px-5">
+          <motion.h1 className="font-display text-[clamp(2.6rem,7vw,4.6rem)] font-extrabold leading-[1.02] tracking-[-0.035em]" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+            Stop posting for free.
+          </motion.h1>
+          <motion.p className="mx-auto mt-4 max-w-xl text-lg text-white/85" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}>
+            {PAYOUTS_LIVE
+              ? 'The social network that shares the fees its token earns with the people who post, reply and show up.'
+              : 'The social network built to share its token’s fees with the people who post, reply and show up. Points count from today.'}
+          </motion.p>
+          <motion.div className="mt-7 space-y-4" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
+            <HandleClaim />
+            <ContractLine />
+          </motion.div>
+        </div>
+        <div className="relative mt-12 h-[26rem] sm:h-[30rem]"><HeroPhones /></div>
+      </section>
+
+      <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20">
+        <div className="grid gap-10 md:grid-cols-3">
+          {FEATURES.map(({ icon: Icon, title, body }) => (
+            <div key={title}>
+              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-raised text-accent"><Icon size={20} /></span>
+              <h2 className="mt-4 text-xl font-bold">{title}</h2>
+              <p className="mt-1.5 text-dim">{body}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-      <div className="-rotate-1 overflow-hidden bg-yolk py-3 text-night" aria-hidden>
-        <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-2xl font-extrabold">
-          {Array.from({ length: 6 }, () => BAND).flat().map((t, i) => <span key={i}>{t}</span>)}
-        </div>
-      </div>
+      {latest.length >= 3 && (
+        <section className="border-y border-line bg-surface">
+          <div className="mx-auto max-w-6xl px-5 py-16">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 className="text-3xl font-extrabold sm:text-4xl">Happening on Yawp now</h2>
+              <Link href={join} className="btn-ghost">{meId ? 'Open the feed' : 'Join the conversation'}</Link>
+            </div>
+            <div className="mt-8 grid gap-4 md:grid-cols-3">
+              {latest.map((p) => {
+                const u = users[p.authorId];
+                return (
+                  <Link key={p.id} href={meId ? `/post/${p.id}` : join} className="card flex flex-col gap-3 p-5 transition hover:-translate-y-0.5 hover:border-accent">
+                    <span className="flex items-center gap-3">
+                      <Avatar seed={u.seed} name={u.name} src={u.avatar} size={40} />
+                      <span className="min-w-0"><span className="block truncate font-semibold">{u.name}</span><span className="block truncate text-sm text-dim">@{u.handle}, {timeAgo(p.createdAt)} ago</span></span>
+                    </span>
+                    <span className="line-clamp-4 flex-1">{p.text}</span>
+                    <span className="num flex items-center gap-5 text-sm text-dim">
+                      <span className="flex items-center gap-1.5"><MessageCircle size={15} />{compact(p.comments)}</span>
+                      <span className="flex items-center gap-1.5"><Repeat2 size={15} />{compact(p.reposts)}</span>
+                      <span className="flex items-center gap-1.5"><Heart size={15} />{compact(p.likes)}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
-      <section id="pool" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-28">
-        <h2 className="max-w-3xl text-5xl font-extrabold leading-[.95] sm:text-7xl">One pool. Split by what you put in.</h2>
-        <p className="mt-5 max-w-2xl text-lg text-dim">Move the sliders to see how a week’s pool would be split. The numbers are an illustration, not a forecast.</p>
-        <div className="mt-10"><PoolCalculator /></div>
+      <section id="pool" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20">
+        <h2 className="max-w-2xl text-3xl font-extrabold sm:text-5xl">One pool. Split by what you put in.</h2>
+        <p className="mt-4 max-w-2xl text-lg text-dim">Move the sliders to see how a week’s pool would be split. The numbers are an illustration, not a forecast.</p>
+        <div className="mt-8"><PoolCalculator /></div>
 
         <div className="mt-14 grid gap-12 lg:grid-cols-2">
           <div>
@@ -114,10 +161,10 @@ export default function Landing() {
 
       {stats.members >= 50 && (
         <section className="border-y border-line bg-surface">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-y-10 px-5 py-16 sm:grid-cols-3">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-y-10 px-5 py-14 sm:grid-cols-3">
             {[{ v: stats.members, label: 'members' }, { v: stats.posts, label: 'yawps posted' }, { v: stats.pointsAwarded, label: 'points earned' }].map((s) => (
               <div key={s.label}>
-                <p className="font-display text-5xl font-extrabold sm:text-6xl"><CountUp value={s.v} /></p>
+                <p className="font-display text-5xl font-extrabold"><CountUp value={s.v} /></p>
                 <p className="mt-1 text-dim">{s.label}</p>
               </div>
             ))}
@@ -125,64 +172,55 @@ export default function Landing() {
         </section>
       )}
 
-      <section id="inside" className="mx-auto grid max-w-7xl scroll-mt-24 items-center gap-12 px-5 py-28 lg:grid-cols-2">
-        <div>
-          <h2 className="text-5xl font-extrabold leading-[.95] sm:text-6xl">A feed first. The money is the footnote.</h2>
-          <p className="mt-5 max-w-xl text-lg text-dim">Text, images, video and GIFs. Comments, reposts, bookmarks, direct messages, trending tags and search. Then levels, streaks and missions on top, so showing up feels like something.</p>
-          <Link href={join} className="btn-primary mt-8 !px-8 !py-4 text-base">Open the app</Link>
-        </div>
-        <Previews />
-      </section>
-
-      <section className="mx-auto max-w-7xl px-5 pb-28">
-        <div className="card relative grid gap-10 overflow-hidden p-8 sm:p-12 lg:grid-cols-[1fr_auto]">
-          <span className="absolute -right-24 -top-24 h-80 w-80 animate-drift rounded-full bg-shout/25 blur-3xl" />
-          <div className="relative">
-            <h2 className="text-4xl font-extrabold sm:text-6xl">${TOKEN.ticker} pays for all of it.</h2>
+      <section className="mx-auto max-w-6xl px-5 py-20">
+        <div className="card grid items-center gap-10 p-8 sm:p-12 lg:grid-cols-[1fr_auto]">
+          <div>
+            <h2 className="text-3xl font-extrabold sm:text-5xl">${TOKEN.ticker} pays for all of it.</h2>
             <p className="mt-4 max-w-xl text-lg text-dim">People trade the token. Trades generate fees. Fees the project receives are split in public, and {REWARDS.communitySharePct}% is set aside for members. You never need to hold it to earn.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/token" className="btn-primary">See the token page</Link>
               <Link href="/leaderboard" className="btn-ghost">View the leaderboard</Link>
             </div>
           </div>
-          <div className="relative mx-auto grid h-44 w-44 place-items-center"><Rings /><LogoMark size={120} className="relative animate-wobble" /></div>
+          <LogoMark size={132} className="mx-auto" />
         </div>
       </section>
 
       {top.length >= 3 && (
-        <section className="mx-auto max-w-7xl px-5 pb-28">
+        <section className="mx-auto max-w-6xl px-5 pb-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 className="text-4xl font-extrabold sm:text-5xl">Loudest this week</h2>
+            <h2 className="text-3xl font-extrabold sm:text-4xl">Loudest this week</h2>
             <Link href="/leaderboard" className="btn-ghost">Full leaderboard</Link>
           </div>
           <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {top.map(({ u, pts }, i) => (
-              <motion.li key={u.id} className="card p-5" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: i * 0.07 }} whileHover={{ y: -6 }}>
+              <li key={u.id} className="card p-5">
                 <div className="flex items-center justify-between"><Avatar seed={u.seed} name={u.name} src={u.avatar} size={52} ring={i === 0} /><span className="num font-display text-4xl font-extrabold text-line">{i + 1}</span></div>
                 <p className="mt-3 truncate font-semibold">{u.name}</p>
                 <p className="truncate text-sm text-dim">@{u.handle}</p>
                 <p className="num mt-2 font-display text-xl font-bold">{pts.toLocaleString()} <span className="text-sm font-normal text-dim">pts</span></p>
-              </motion.li>
+              </li>
             ))}
           </ol>
         </section>
       )}
 
-      <section id="faq" className="mx-auto max-w-4xl scroll-mt-24 px-5 pb-28">
-        <h2 className="mb-8 text-4xl font-extrabold sm:text-5xl">Fair questions</h2>
+      <section id="faq" className="mx-auto max-w-4xl scroll-mt-20 px-5 pb-20">
+        <h2 className="mb-8 text-3xl font-extrabold sm:text-4xl">Fair questions</h2>
         <Faq items={FAQ} />
       </section>
 
-      <section className="relative overflow-hidden bg-yolk text-night">
-        <div className="mx-auto flex max-w-7xl flex-col items-start gap-8 px-5 py-24">
-          <h2 className="font-display text-[clamp(4rem,14vw,12rem)] font-extrabold leading-[.85] tracking-[-0.045em]">Get loud.</h2>
-          <Link href={join} className="btn bg-night !px-10 !py-5 text-lg text-white hover:-translate-y-1 hover:shadow-[0_10px_0_-2px_#FF3D8B]">Join Yawp</Link>
+      <section className="relative overflow-hidden text-center text-white">
+        <Sky />
+        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 px-5 py-24">
+          <h2 className="font-display text-4xl font-extrabold tracking-tight sm:text-6xl">Get loud.</h2>
+          <HandleClaim />
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-7xl flex-wrap items-start justify-between gap-6 px-5 py-10 text-sm text-dim">
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-6 px-5 py-10 text-sm text-dim">
         <Logo size={28} />
-        <p className="max-w-2xl">Rewards depend on fees the project actually receives and are never guaranteed. Memecoins are volatile and can lose all value. Nothing here is financial advice.</p>
+        <p className="max-w-2xl">The phone screens at the top show sample content. Rewards depend on fees the project actually receives and are never guaranteed. Memecoins are volatile and can lose all value. Nothing here is financial advice.</p>
       </footer>
     </div>
   );

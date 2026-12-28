@@ -1,118 +1,167 @@
 'use client';
 
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import clsx from 'clsx';
-import { ChevronDown, Heart, MessageCircle, Repeat2 } from 'lucide-react';
-import { REWARDS } from '@/lib/config';
+import { Bell, Bookmark, Check, ChevronDown, Coins, Compass, Copy, Flame, Heart, Home, MessageCircle, Repeat2, Target } from 'lucide-react';
+import { REWARDS, TOKEN } from '@/lib/config';
 import { estimatePayout, poolFor } from '@/lib/rewards';
-import { Avatar, Meter } from './ui';
+import { useStore } from '@/lib/store';
+import { Avatar, LogoMark, Meter } from './ui';
 
-/** Sound rings that follow the pointer. The hero's one piece of ambient motion. */
-export function SoundField() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const reduce = useReducedMotion();
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    let rings: { x: number; y: number; r: number; hue: number }[] = [];
-    let raf = 0, last = 0, w = 0, h = 0;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const size = () => {
-      w = canvas.clientWidth; h = canvas.clientHeight;
-      canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    size();
-    const emit = (x: number, y: number) => { rings.push({ x, y, r: 6, hue: rings.length % 2 }); if (rings.length > 26) rings.shift(); };
-    const move = (e: PointerEvent) => {
-      const now = performance.now();
-      if (now - last < 130) return;
-      last = now;
-      const b = canvas.getBoundingClientRect();
-      if (e.clientY < b.bottom) emit(e.clientX - b.left, e.clientY - b.top);
-    };
-    const draw = () => {
-      ctx.clearRect(0, 0, w, h);
-      rings = rings.filter((g) => g.r < 520);
-      for (const g of rings) {
-        g.r += 2.4;
-        const a = Math.max(0, 1 - g.r / 520) * 0.5;
-        ctx.strokeStyle = g.hue ? `rgba(255,61,139,${a})` : `rgba(255,214,10,${a})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2); ctx.stroke();
-      }
-      raf = requestAnimationFrame(draw);
-    };
-    if (reduce) {
-      [80, 180, 280, 380].forEach((r, i) => { ctx.strokeStyle = `rgba(255,214,10,${0.3 - i * 0.06})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(w * 0.75, h * 0.4, r, 0, Math.PI * 2); ctx.stroke(); });
-      return;
-    }
-    const auto = setInterval(() => emit(w * (0.55 + Math.random() * 0.4), h * (0.15 + Math.random() * 0.6)), 1500);
-    emit(w * 0.72, h * 0.4);
-    window.addEventListener('pointermove', move);
-    window.addEventListener('resize', size);
-    raf = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(raf); clearInterval(auto); window.removeEventListener('pointermove', move); window.removeEventListener('resize', size); };
-  }, [reduce]);
-  return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
+/** Dawn sky behind the hero: a colour gradient with soft generated clouds along the horizon. */
+export function Sky() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, #120a3d 0%, #2a1687 30%, #6a2fc4 55%, #d2477f 76%, #ff9a4a 90%, #ffd66b 100%)' }} />
+      <div className="absolute left-1/2 top-[62%] h-[70vmin] w-[70vmin] -translate-x-1/2 rounded-full" style={{ background: 'radial-gradient(circle, rgba(255,214,10,.55), rgba(255,214,10,0) 65%)' }} />
+      <svg className="absolute inset-x-0 bottom-0 h-[62%] w-full" preserveAspectRatio="none">
+        <defs>
+          <filter id="clouds" x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.006 0.013" numOctaves="5" seed="11" />
+            <feColorMatrix values="0 0 0 0 1  0 0 0 0 .93  0 0 0 0 .9  2.6 0 0 0 -1.05" />
+            <feGaussianBlur stdDeviation="1.2" />
+          </filter>
+          <linearGradient id="cloudFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset=".55" stopColor="#fff" stopOpacity=".9" /><stop offset="1" stopColor="#fff" /></linearGradient>
+          <mask id="cloudMask"><rect width="100%" height="100%" fill="url(#cloudFade)" /></mask>
+        </defs>
+        <rect width="100%" height="100%" filter="url(#clouds)" mask="url(#cloudMask)" />
+      </svg>
+    </div>
+  );
 }
 
-/** Sample yawps for the landing page. These are illustrations, not real accounts, so they carry no engagement numbers. */
-const EXAMPLES = [
-  { id: 'ex-kofi', name: 'Kofi Mensah', handle: 'ledgerlad', avatar: '/avatars/kofi.jpg', text: 'A fee is a toll. The question worth asking is who collects it and whether the road gets repaired.' },
-  { id: 'ex-dayo', name: 'Dayo Okonkwo', handle: 'okonkwo', avatar: '/avatars/dayo.jpg', text: 'Liquidity is soup stock. Nobody orders it, nothing tastes right without it, and you only notice when the pot is empty.' },
+/** The app's dark colours, fixed, so the phones look the same in light and dark mode. */
+const APP_COLORS = { '--bg': '15 9 38', '--surface': '24 16 56', '--raised': '35 25 78', '--line': '54 42 108', '--ink': '242 238 255', '--dim': '164 154 204', '--accent': '255 214 10', '--shout': '255 61 139', '--mint': '61 242 192' } as React.CSSProperties;
+
+function Phone({ children, className, tab }: { children: React.ReactNode; className?: string; tab: number }) {
+  const icons = [Home, Compass, Coins, Bell, Target];
+  return (
+    <div style={APP_COLORS} className={clsx('relative w-[17rem] shrink-0 overflow-hidden rounded-[2.7rem] border-[7px] border-[#08060f] bg-bg text-ink shadow-[0_50px_90px_-25px_rgba(10,4,40,.75)] ring-1 ring-white/25', className)}>
+      <div className="flex items-center justify-between px-6 pb-1 pt-3 text-[11px] font-semibold"><span className="num">9:41</span><span className="absolute left-1/2 top-2.5 h-5 w-20 -translate-x-1/2 rounded-full bg-black" /><span className="flex items-center gap-1"><span className="h-2 w-3 rounded-[2px] bg-ink/80" /><span className="h-2.5 w-5 rounded-[3px] border border-ink/70 p-px"><span className="block h-full w-3/4 rounded-[1px] bg-ink/80" /></span></span></div>
+      <div className="h-[29.5rem] overflow-hidden text-left">{children}</div>
+      <div className="flex items-center justify-around border-t border-line bg-bg px-3 pb-4 pt-2">
+        {icons.map((Icon, i) => <span key={i} className={clsx('grid h-8 w-8 place-items-center rounded-full', i === tab ? 'bg-yolk text-night' : 'text-dim')}><Icon size={15} /></span>)}
+      </div>
+    </div>
+  );
+}
+
+const SAMPLE = [
+  { name: 'Kofi Mensah', handle: 'ledgerlad', avatar: '/avatars/kofi.jpg', text: 'A fee is a toll. The question worth asking is who collects it and whether the road gets repaired.', time: '2m' },
+  { name: 'Dayo Okonkwo', handle: 'okonkwo', avatar: '/avatars/dayo.jpg', text: 'Liquidity is soup stock. Nobody orders it, nothing tastes right without it, and you only notice when the pot is empty.', time: '9m' },
+  { name: 'Yawp', handle: 'yawp', avatar: '', text: 'How points work: 20 for a yawp, 8 for a comment worth reading, 4 when someone engages with you.', time: '1h' },
 ];
 
-/** An interactive preview of the feed. Likes here are local to the preview and are not saved. */
-export function HeroDemo() {
-  const [liked, setLiked] = useState<string[]>([]);
-  const [points, setPoints] = useState(0);
-  const [floaters, setFloaters] = useState<{ id: number; key: string }[]>([]);
-  const like = (id: string) => {
-    const on = liked.includes(id);
-    setLiked(on ? liked.filter((x) => x !== id) : [...liked, id]);
-    if (!on) {
-      setPoints((p) => p + REWARDS.actions.like.points);
-      const f = { id: Date.now(), key: id };
-      setFloaters((fs) => [...fs, f]);
-      setTimeout(() => setFloaters((fs) => fs.filter((x) => x.id !== f.id)), 900);
-    }
-  };
+function FeedScreen() {
+  const [liked, setLiked] = useState<number[]>([]);
   return (
-    <div className="relative mx-auto w-full max-w-md">
-      <motion.div className="card relative overflow-hidden shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)]" initial={{ rotate: 3, y: 40, opacity: 0 }} animate={{ rotate: 2, y: 0, opacity: 1 }} whileHover={{ rotate: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 16, delay: 0.3 }}>
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <span className="text-sm text-dim">Example yawps. Like one to see points add up.</span>
-          <motion.span key={points} initial={{ scale: 1.35 }} animate={{ scale: 1 }} className="num rounded-full bg-yolk px-3 py-1 text-sm font-bold text-night">{points} pts</motion.span>
-        </div>
-        {EXAMPLES.map((p) => {
-          const on = liked.includes(p.id);
-          return (
-            <div key={p.id} className="flex gap-3 border-b border-line p-4 last:border-0">
-              <Avatar seed={1} name={p.name} src={p.avatar} size={42} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm"><b>{p.name}</b> <span className="text-dim">@{p.handle}</span></p>
-                <p className="mt-0.5 text-[.95rem] leading-snug">{p.text}</p>
-                <div className="mt-2 flex items-center gap-5 text-sm text-dim">
-                  <MessageCircle size={16} aria-hidden />
-                  <Repeat2 size={16} aria-hidden />
-                  <button onClick={() => like(p.id)} aria-pressed={on} aria-label="Like" className={clsx('relative flex items-center gap-1.5 rounded-full px-2 py-1 transition', on ? 'text-shout' : 'hover:text-ink')}>
-                    <motion.span whileTap={{ scale: 0.6 }} animate={on ? { scale: [1, 1.5, 1] } : {}}><Heart size={16} fill={on ? 'currentColor' : 'none'} /></motion.span>
-                    <span className="num">{on ? 1 : 0}</span>
-                    <AnimatePresence>
-                      {floaters.filter((f) => f.key === p.id).map((f) => (
-                        <motion.span key={f.id} className="num pointer-events-none absolute -top-2 left-6 whitespace-nowrap rounded-full bg-yolk px-2 py-0.5 text-xs font-bold text-night" initial={{ y: 0, opacity: 1 }} animate={{ y: -34, opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.85 }}>+{REWARDS.actions.like.points} pt</motion.span>
-                      ))}
-                    </AnimatePresence>
-                  </button>
-                </div>
+    <>
+      <div className="flex items-center justify-between px-4 py-2"><LogoMark size={22} /><span className="num rounded-full bg-yolk px-2 py-0.5 text-[10px] font-bold text-night">{liked.length * REWARDS.actions.like.points} pts</span></div>
+      <div className="flex border-b border-line text-center text-[11px] font-semibold"><span className="flex-1 border-b-2 border-yolk py-2">For you</span><span className="flex-1 py-2 text-dim">Following</span></div>
+      {SAMPLE.map((p, i) => {
+        const on = liked.includes(i);
+        return (
+          <div key={p.handle} className="flex gap-2 border-b border-line px-3 py-3">
+            {p.avatar ? <Avatar seed={1} name={p.name} src={p.avatar} size={30} /> : <LogoMark size={30} />}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px]"><b>{p.name}</b> <span className="text-dim">@{p.handle} {p.time}</span></p>
+              <p className="mt-0.5 text-[12px] leading-snug">{p.text}</p>
+              <div className="mt-2 flex items-center gap-5 text-dim">
+                <MessageCircle size={13} /><Repeat2 size={13} />
+                <button aria-label="Like this sample yawp" aria-pressed={on} onClick={() => setLiked(on ? liked.filter((x) => x !== i) : [...liked, i])} className={clsx('flex items-center gap-1 text-[11px]', on && 'text-shout')}>
+                  <motion.span whileTap={{ scale: 0.6 }} animate={on ? { scale: [1, 1.5, 1] } : {}}><Heart size={13} fill={on ? 'currentColor' : 'none'} /></motion.span>{on ? 1 : ''}
+                </button>
+                <Bookmark size={13} />
               </div>
             </div>
-          );
-        })}
-      </motion.div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function EarnScreen() {
+  return (
+    <div className="space-y-2.5 p-3">
+      <p className="px-1 pt-1 font-display text-base font-bold">Earn</p>
+      <div className="grid grid-cols-2 gap-2">
+        {[['Today', '86'], ['This week', '412']].map(([l, v]) => <div key={l} className="rounded-2xl border border-line bg-surface p-3"><p className="text-[10px] text-dim">{l}</p><p className="num font-display text-xl font-extrabold">{v} <span className="text-[10px] text-dim">pts</span></p></div>)}
+      </div>
+      <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
+        <span className="relative grid h-12 w-12 place-items-center"><svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90"><circle cx="50" cy="50" r="42" fill="none" stroke="#23194E" strokeWidth="12" /><circle cx="50" cy="50" r="42" fill="none" stroke="#FFD60A" strokeWidth="12" strokeLinecap="round" pathLength={1} strokeDasharray="0.62 1" /></svg><b className="font-display">7</b></span>
+        <span><span className="block text-[10px] text-dim">Level and experience</span><b className="num font-display text-sm">4,580 XP</b></span>
+      </div>
+      <div className="rounded-2xl border border-line bg-surface p-3">
+        <p className="mb-2 text-[10px] text-dim">Points per day</p>
+        <div className="flex h-20 items-end gap-1">{[30, 48, 40, 66, 58, 82, 74, 96, 70, 88, 100, 92].map((h, i) => <span key={i} className="flex-1 rounded-t bg-yolk" style={{ height: `${h}%` }} />)}</div>
+      </div>
+      <div className="rounded-2xl border border-line bg-surface p-3"><div className="mb-1.5 flex justify-between text-[10px]"><span>Yawps today</span><span className="num text-dim">3 of 8</span></div><Meter value={3 / 8} /></div>
     </div>
+  );
+}
+
+function MissionsScreen() {
+  return (
+    <div className="space-y-2.5 p-3">
+      <p className="px-1 pt-1 font-display text-base font-bold">Missions</p>
+      <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
+        <span className="grid h-11 w-11 place-items-center rounded-full bg-yolk text-night"><Flame size={20} /></span>
+        <span><b className="num font-display text-xl">6</b> <span className="text-xs">day streak</span><span className="mt-1 flex gap-1">{Array.from({ length: 7 }, (_, i) => <span key={i} className={clsx('h-1 w-4 rounded-full', i < 6 ? 'bg-yolk' : 'bg-raised')} />)}</span></span>
+      </div>
+      {[['Check in today', 1], ['Post one yawp', 1], ['Leave three comments', 0.66], ['Like five yawps', 0.4]].map(([t, v]) => (
+        <div key={t as string} className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface p-3">
+          <span className={clsx('grid h-7 w-7 shrink-0 place-items-center rounded-full text-[10px] font-bold', v === 1 ? 'bg-mint text-night' : 'bg-raised')}>{v === 1 ? <Check size={13} /> : `${Math.round((v as number) * 100)}%`}</span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold">{t}</span><Meter value={v as number} tone={v === 1 ? 'mint' : 'yolk'} className="mt-1.5 !h-1" /></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Three phones showing the feed, the earnings screen and missions. The feed one is interactive. */
+export function HeroPhones() {
+  return (
+    <div className="relative mx-auto flex max-w-5xl items-end justify-center">
+      <motion.div className="hidden translate-y-16 sm:block" initial={{ y: 140, opacity: 0 }} animate={{ y: 64, opacity: 1 }} transition={{ type: 'spring', stiffness: 60, damping: 16, delay: 0.35 }}><Phone tab={2} className="scale-[.88]"><EarnScreen /></Phone></motion.div>
+      <motion.div className="relative z-10" initial={{ y: 140, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 60, damping: 16, delay: 0.2 }}><Phone tab={0}><FeedScreen /></Phone></motion.div>
+      <motion.div className="hidden translate-y-16 sm:block" initial={{ y: 140, opacity: 0 }} animate={{ y: 64, opacity: 1 }} transition={{ type: 'spring', stiffness: 60, damping: 16, delay: 0.5 }}><Phone tab={4} className="scale-[.88]"><MissionsScreen /></Phone></motion.div>
+    </div>
+  );
+}
+
+/** Pick a handle right in the hero; it carries over to the sign-up form. */
+export function HandleClaim() {
+  const router = useRouter();
+  const meId = useStore((s) => s.meId);
+  const [handle, setHandle] = useState('');
+  const go = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (meId) return router.push('/feed');
+    const clean = handle.replace(/[^a-z0-9_]/gi, '').slice(0, 20);
+    router.push(clean ? `/signup?handle=${encodeURIComponent(clean)}` : '/signup');
+  };
+  return (
+    <form onSubmit={go} className="mx-auto flex w-full max-w-md items-center rounded-full bg-white p-1.5 pl-5 shadow-[0_10px_40px_-10px_rgba(10,4,40,.6)]">
+      <span className="text-[#6b648a]">@</span>
+      <input value={handle} onChange={(e) => setHandle(e.target.value)} maxLength={20} placeholder="yourname" aria-label="Choose your handle" autoCapitalize="none" spellCheck={false}
+        className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-[#1A1145] placeholder:text-[#9a93b4] focus:outline-none" />
+      <button className="btn bg-yolk !px-6 !py-3 text-night hover:brightness-95">{meId ? 'Open app' : 'Claim it'}</button>
+    </form>
+  );
+}
+
+/** Contract address line under the hero. Shows the real address once it is configured. */
+export function ContractLine() {
+  const [copied, setCopied] = useState(false);
+  const ca = TOKEN.contractAddress;
+  if (!ca) return <p className="text-sm text-white/75">${TOKEN.ticker} contract address: published here at launch</p>;
+  return (
+    <button onClick={() => { void navigator.clipboard.writeText(ca).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1600); }} className="mx-auto flex max-w-full items-center gap-2 text-sm text-white/90 hover:text-white" aria-label="Copy the contract address">
+      <b>CA</b><span className="num truncate">{ca}</span>{copied ? <Check size={15} /> : <Copy size={15} />}
+    </button>
   );
 }
 
@@ -177,62 +226,6 @@ export function Faq({ items }: { items: { q: string; a: string }[] }) {
           </AnimatePresence>
         </div>
       ))}
-    </div>
-  );
-}
-
-const PREVIEWS = ['Earn', 'Missions', 'Messages'] as const;
-
-/** Small working previews of three app screens. */
-export function Previews() {
-  const [tab, setTab] = useState<(typeof PREVIEWS)[number]>('Earn');
-  const [claimed, setClaimed] = useState(false);
-  return (
-    <div className="card overflow-hidden">
-      <div className="flex border-b border-line" role="tablist">
-        {PREVIEWS.map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={clsx('relative flex-1 py-4 text-sm font-semibold', tab === t ? 'text-ink' : 'text-dim hover:text-ink')}>
-            {t}{tab === t && <motion.span layoutId="preview-tab" className="absolute inset-x-[30%] bottom-0 h-1 rounded-full bg-yolk" />}
-          </button>
-        ))}
-      </div>
-      <div className="min-h-[19rem] p-6">
-        <p className="mb-4 text-xs text-dim">Example screens with sample numbers.</p>
-        <AnimatePresence mode="wait">
-          <motion.div key={tab} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.2 }}>
-            {tab === 'Earn' && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {[['Points today', '86'], ['Points this week', '412'], ['Level', '7'], ['Leaderboard position', '#48']].map(([l, v]) => (
-                  <div key={l} className="rounded-2xl bg-bg p-4"><p className="text-sm text-dim">{l}</p><p className="num font-display text-2xl font-extrabold">{v}</p></div>
-                ))}
-                <div className="flex h-24 items-end gap-1.5 rounded-2xl bg-bg p-4 sm:col-span-2" aria-label="Sample bar chart of points per day">
-                  {[30, 48, 40, 66, 58, 82, 74, 96, 70, 88, 100, 92].map((h, i) => <motion.span key={i} className="flex-1 rounded-t bg-yolk" initial={{ height: 0 }} animate={{ height: `${h}%` }} transition={{ delay: i * 0.04, type: 'spring', stiffness: 140, damping: 14 }} />)}
-                </div>
-              </div>
-            )}
-            {tab === 'Missions' && (
-              <ul className="space-y-3">
-                {[['Post one yawp', 1, false], ['Leave three comments', 0.66, false], ['Check in today', 1, true]].map(([title, v, button]) => (
-                  <li key={title as string} className="flex items-center gap-4 rounded-2xl bg-bg p-4">
-                    <div className="flex-1"><p className="font-semibold">{title}</p><Meter value={v as number} tone={v === 1 ? 'mint' : 'yolk'} className="mt-2" /></div>
-                    {button ? <button className={claimed ? 'btn-ghost' : 'btn-primary'} onClick={() => setClaimed(true)} disabled={claimed}>{claimed ? 'Claimed' : 'Claim'}</button> : <span className="num text-sm text-dim">{v === 1 ? 'Done' : '2 of 3'}</span>}
-                  </li>
-                ))}
-                <AnimatePresence>{claimed && <motion.p initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="num rounded-2xl bg-yolk p-4 text-center font-display text-xl font-extrabold text-night">+20 XP, streak started</motion.p>}</AnimatePresence>
-              </ul>
-            )}
-            {tab === 'Messages' && (
-              <div className="space-y-2">
-                {[[false, 'Saw your explainer hit the top of #explainit'], [true, 'I know, my phone will not stop buzzing'], [false, 'That is what the points sound like']].map(([me, text], i) => (
-                  <motion.div key={i} className={clsx('flex', me && 'justify-end')} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.18 }}>
-                    <p className={clsx('max-w-[80%] rounded-3xl px-4 py-2.5', me ? 'rounded-br-md bg-yolk text-night' : 'rounded-bl-md bg-raised')}>{text}</p>
-                  </motion.div>
-                ))}
-              </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
     </div>
   );
 }

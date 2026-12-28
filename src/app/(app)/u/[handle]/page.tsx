@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { BadgeCheck, CalendarDays, Mail, ShieldCheck } from 'lucide-react';
 import { BadgePill, FollowButton, PostCard } from '@/components/social';
@@ -19,7 +19,17 @@ export default function ProfilePage() {
   const liked = useStore((s) => s.liked);
   const meId = useStore((s) => s.meId);
   const myFollowing = useStore((s) => s.following.length);
+  const merge = useStore((s) => s.merge);
   const [tab, setTab] = useState<(typeof TABS)[number]>('Yawps');
+  const [looked, setLooked] = useState(false);
+
+  // Loads the full profile and its yawps, which may be older than the recent feed window.
+  useEffect(() => {
+    setLooked(false);
+    fetch(`/api/user/${encodeURIComponent(handle)}`).then((r) => (r.ok ? r.json() : null)).then((d) => d && merge(d)).catch(() => {}).finally(() => setLooked(true));
+  }, [handle, merge]);
+
+  if (!user && !looked) return <p className="p-10 text-center text-dim">Loading</p>;
 
   if (!user) return <Empty title={`@${handle} is not on Yawp`} hint="Check the handle, or find them through search." action={<Link href="/explore" className="btn-primary">Search</Link>} />;
   const isMe = user.id === meId;
@@ -48,7 +58,7 @@ export default function ProfilePage() {
         <p className="mt-3 max-w-xl">{user.bio}</p>
         <div className="mt-3 flex flex-wrap gap-2">{user.badges.map((b) => <BadgePill key={b} id={b} />)}</div>
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <span><b className="num"><CountUp value={isMe ? myFollowing : user.following} /></b> <span className="text-dim">following</span></span>
+          <span><b className="num"><CountUp value={isMe ? Math.max(myFollowing, 0) : user.following} /></b> <span className="text-dim">following</span></span>
           <span><b className="num"><CountUp value={user.followers} /></b> <span className="text-dim">followers</span></span>
           <span><b className="num">Level {user.level}</b></span>
           <span className="flex items-center gap-1 text-dim"><ShieldCheck size={15} className="text-mint" /> Reputation <b className="num text-ink">{user.reputation}</b></span>

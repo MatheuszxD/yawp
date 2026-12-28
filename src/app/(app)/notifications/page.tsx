@@ -21,7 +21,8 @@ const ICON: Record<NotificationType, { icon: React.ReactNode; tone: string }> = 
 export default function NotificationsPage() {
   const items = useStore((s) => s.notifications);
   const users = useStore((s) => s.users);
-  const markAllRead = useStore((s) => s.markAllRead);
+  const act = useStore((s) => s.act);
+  const markAllRead = () => { useStore.setState((s) => ({ notifications: s.notifications.map((n) => ({ ...n, read: true })) })); void act('readNotifications'); };
   const unread = items.filter((n) => !n.read).length;
 
   return (

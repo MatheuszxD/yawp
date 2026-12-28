@@ -5,34 +5,35 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { looksAutomated } from '@/lib/antiabuse';
 import { useStore } from '@/lib/store';
-import { Logo, Rings, useHydrated } from './ui';
+import { Logo } from './ui';
 
-/**
- * Prototype auth: creates a local demo session. The password field exists so the flow is real,
- * but its value is never stored or sent anywhere. Swap `signUp` for supabase.auth.signUp / signInWithPassword.
- */
 export function AuthScreen({ mode }: { mode: 'signup' | 'login' }) {
   const router = useRouter();
-  const hydrated = useHydrated();
+  const ready = useStore((s) => s.ready);
   const meId = useStore((s) => s.meId);
-  const signUp = useStore((s) => s.signUp);
+  const auth = useStore((s) => s.auth);
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [email, setEmail] = useState('');
   const [trap, setTrap] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const password = useRef<HTMLInputElement>(null);
   const started = useRef(Date.now());
 
-  useEffect(() => { if (hydrated && meId) router.replace('/feed'); }, [hydrated, meId, router]);
+  useEffect(() => { if (ready && meId) router.replace('/feed'); }, [ready, meId, router]);
 
-  const enter = (n: string, h: string) => { signUp(n, h); router.push('/feed'); };
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (looksAutomated(trap, started.current)) return setError('That was too fast for a human. Wait a moment and try again.');
+    if (busy) return;
     if (mode === 'signup' && !/^[a-z0-9_]{3,20}$/i.test(handle)) return setError('Handles are 3 to 20 letters, numbers or underscores.');
-    enter(mode === 'signup' ? name : email.split('@')[0], mode === 'signup' ? handle : email.split('@')[0]);
+    setBusy(true);
+    // The password goes straight from the field to the server over HTTPS and is stored only as a salted hash.
+    const err = await auth({ mode, name, handle, email, password: password.current?.value ?? '', website: trap, elapsed: Date.now() - started.current });
+    setBusy(false);
+    if (err) return setError(err);
+    router.push('/feed');
   };
 
   return (
@@ -54,22 +55,17 @@ export function AuthScreen({ mode }: { mode: 'signup' | 'login' }) {
             </>
           )}
           <label className="block text-sm text-dim">Email<input className="input mt-1" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
-          <label className="block text-sm text-dim">Password<input className="input mt-1" type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /></label>
+          <label className="block text-sm text-dim">Password<input ref={password} className="input mt-1" type="password" required minLength={8} onChange={() => setError(null)} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /></label>
           {/* Honeypot: hidden from people, tempting to bots. */}
           <input tabIndex={-1} aria-hidden autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" name="website" />
           {error && <p className="text-sm text-shout" role="alert">{error}</p>}
-          <button className="btn-primary w-full !py-3.5 text-base">{mode === 'signup' ? 'Create account' : 'Log in'}</button>
+          <button className="btn-primary w-full !py-3.5 text-base" disabled={busy}>{busy ? 'One moment' : mode === 'signup' ? 'Create account' : 'Log in'}</button>
         </form>
-
-        <div className="my-5 flex items-center gap-3 text-xs text-dim"><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>
-        <button className="btn-ghost relative w-full overflow-hidden" onClick={() => enter('Demo Voice', 'demo')}>
-          <span className="relative h-4 w-4"><Rings count={2} /></span> Explore with a demo account
-        </button>
 
         <p className="mt-5 text-center text-sm text-dim">
           {mode === 'signup' ? <>Already on Yawp? <Link href="/login" className="font-semibold text-accent hover:underline">Log in</Link></> : <>New here? <Link href="/signup" className="font-semibold text-accent hover:underline">Create an account</Link></>}
         </p>
-        <p className="mt-4 flex gap-2 text-xs text-dim"><ShieldCheck size={15} className="shrink-0 text-mint" /> Prototype: accounts live only in this browser and your password is not stored. Yawp will never ask for a seed phrase or private key.</p>
+        <p className="mt-4 flex gap-2 text-xs text-dim"><ShieldCheck size={15} className="shrink-0 text-mint" /> Your password is stored only as a salted hash. Yawp will never ask for a seed phrase or private key.</p>
       </motion.div>
     </main>
   );

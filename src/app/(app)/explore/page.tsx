@@ -6,7 +6,6 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Search, TrendingUp } from 'lucide-react';
 import { FollowButton, PostCard, UserLine, useVisiblePosts } from '@/components/social';
 import { Avatar, Empty, PageHeader } from '@/components/ui';
-import { MOCK_TRENDS } from '@/lib/mock';
 import { useStore } from '@/lib/store';
 import { compact } from '@/lib/utils';
 
@@ -18,7 +17,18 @@ function Explore() {
   useEffect(() => setQ(initial), [initial]);
   const posts = useVisiblePosts();
   const users = useStore((s) => s.users);
+  const trends = useStore((s) => s.trends);
+  const merge = useStore((s) => s.merge);
   const term = q.trim().toLowerCase();
+
+  // Results come from what is already loaded, then the server fills in older matches.
+  useEffect(() => {
+    if (term.length < 2) return;
+    const t = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(term)}`).then((r) => (r.ok ? r.json() : null)).then((d) => d && merge(d)).catch(() => {});
+    }, 300);
+    return () => clearTimeout(t);
+  }, [term, merge]);
 
   const results = useMemo(() => {
     if (!term) return null;
@@ -34,17 +44,17 @@ function Explore() {
       <PageHeader title="Explore" sub="Search people, yawps and tags" />
       <form className="relative m-5" role="search" onSubmit={(e) => { e.preventDefault(); router.replace(`/explore?q=${encodeURIComponent(q)}`); }}>
         <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-dim" />
-        <input autoFocus className="input !rounded-full !py-3.5 !pl-12 text-base" placeholder="Try #explainit or a name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search Yawp" />
+        <input autoFocus className="input !rounded-full !py-3.5 !pl-12 text-base" placeholder="Try a #tag or a name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search Yawp" />
       </form>
 
       {!results && (
         <section className="px-5 pb-8">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><TrendingUp size={18} /> Trending now</h2>
+          {trends.length === 0 && <Empty title="Nothing is trending yet" hint="Tags start trending as people use them. Add a #tag to your next yawp." />}
           <div className="grid gap-3 sm:grid-cols-2">
-            {MOCK_TRENDS.map((t, i) => (
+            {trends.map((t, i) => (
               <Link key={t.tag} href={`/explore?q=${encodeURIComponent('#' + t.tag)}`} className="card group flex items-center justify-between p-4 transition hover:-translate-y-0.5 hover:border-accent">
                 <span>
-                  <span className="text-xs text-dim">{t.note}</span>
                   <span className="block font-display text-xl font-bold">#{t.tag}</span>
                   <span className="num text-sm text-dim">{compact(t.posts)} yawps</span>
                 </span>
@@ -70,7 +80,7 @@ function Explore() {
             </section>
           )}
           {results.posts.map((p) => <PostCard key={p.id} post={p} />)}
-          {results.people.length + results.posts.length === 0 && <Empty title={`Nothing found for “${q}”`} hint="Check the spelling, or search a tag such as #openbooks." />}
+          {results.people.length + results.posts.length === 0 && <Empty title={`Nothing found for “${q}”`} hint="Check the spelling, or try a different word or #tag." />}
         </>
       )}
     </>

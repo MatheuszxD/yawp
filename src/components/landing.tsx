@@ -3,9 +3,9 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { ChevronDown, Flame, Heart, MessageCircle, Repeat2 } from 'lucide-react';
+import { ChevronDown, Heart, MessageCircle, Repeat2 } from 'lucide-react';
 import { REWARDS } from '@/lib/config';
-import { MOCK_POSTS, MOCK_USERS } from '@/lib/mock';
+import { useStore } from '@/lib/store';
 import { estimatePayout, poolFor } from '@/lib/rewards';
 import { compact } from '@/lib/utils';
 import { Avatar, Meter } from './ui';
@@ -60,9 +60,11 @@ export function SoundField() {
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }
 
-/** A working slice of the feed: liking a yawp really does move the points counter. */
+/** A preview built from the latest real yawps. Likes here are local to the preview and are not saved. */
 export function HeroDemo() {
-  const posts = MOCK_POSTS.filter((p) => !p.media).slice(0, 3);
+  const all = useStore((s) => s.posts);
+  const users = useStore((s) => s.users);
+  const posts = all.filter((p) => !p.media && p.text && users[p.authorId]).slice(0, 3);
   const [liked, setLiked] = useState<string[]>([]);
   const [points, setPoints] = useState(0);
   const [floaters, setFloaters] = useState<{ id: number; key: string }[]>([]);
@@ -76,15 +78,16 @@ export function HeroDemo() {
       setTimeout(() => setFloaters((fs) => fs.filter((x) => x.id !== f.id)), 900);
     }
   };
+  if (posts.length === 0) return <div className="hidden lg:block" />;
   return (
     <div className="relative mx-auto w-full max-w-md">
       <motion.div className="card relative overflow-hidden shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)]" initial={{ rotate: 3, y: 40, opacity: 0 }} animate={{ rotate: 2, y: 0, opacity: 1 }} whileHover={{ rotate: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 16, delay: 0.3 }}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <span className="text-sm text-dim">Try it. Like a yawp.</span>
+          <span className="text-sm text-dim">Preview. Like a yawp to see points add up.</span>
           <motion.span key={points} initial={{ scale: 1.35 }} animate={{ scale: 1 }} className="num rounded-full bg-yolk px-3 py-1 text-sm font-bold text-night">{points} pts</motion.span>
         </div>
         {posts.map((p) => {
-          const u = MOCK_USERS.find((x) => x.id === p.authorId)!;
+          const u = users[p.authorId];
           const on = liked.includes(p.id);
           return (
             <div key={p.id} className="flex gap-3 border-b border-line p-4 last:border-0">
@@ -109,10 +112,6 @@ export function HeroDemo() {
             </div>
           );
         })}
-      </motion.div>
-      <motion.div className="card absolute -bottom-8 -left-4 flex items-center gap-3 px-4 py-3 shadow-2xl sm:-left-10" initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0, y: [0, -6, 0] }} transition={{ delay: 0.8, y: { repeat: Infinity, duration: 3.2 } }}>
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-shout text-white"><Flame size={18} /></span>
-        <span className="text-sm"><b>6-day streak</b><span className="block text-xs text-dim">One more for Full voice</span></span>
       </motion.div>
     </div>
   );
@@ -199,11 +198,12 @@ export function Previews() {
         ))}
       </div>
       <div className="min-h-[19rem] p-6">
+        <p className="mb-4 text-xs text-dim">Example screens with sample numbers.</p>
         <AnimatePresence mode="wait">
           <motion.div key={tab} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.2 }}>
             {tab === 'Earn' && (
               <div className="grid gap-3 sm:grid-cols-2">
-                {[['Available balance', '0.412 SOL'], ['This week, estimated', '0.036 SOL'], ['Level', '7'], ['Leaderboard position', '#48']].map(([l, v]) => (
+                {[['Points today', '86'], ['Points this week', '412'], ['Level', '7'], ['Leaderboard position', '#48']].map(([l, v]) => (
                   <div key={l} className="rounded-2xl bg-bg p-4"><p className="text-sm text-dim">{l}</p><p className="num font-display text-2xl font-extrabold">{v}</p></div>
                 ))}
                 <div className="flex h-24 items-end gap-1.5 rounded-2xl bg-bg p-4 sm:col-span-2" aria-label="Sample bar chart of points per day">

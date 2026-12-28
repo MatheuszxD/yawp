@@ -14,7 +14,7 @@ import { Modal } from './overlays';
  * later, asks for message signatures. It never asks for a seed phrase or private key.
  */
 
-const RPC = process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.devnet.solana.com';
+const RPC = process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.mainnet-beta.solana.com';
 
 export function SolanaProviders({ children }: { children: React.ReactNode }) {
   const wallets = useMemo(() => [], []);
@@ -28,29 +28,27 @@ export function SolanaProviders({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Mirrors the adapter's connection into the app store. */
+/** Saves the connected public address to the signed-in profile, and clears it on disconnect. */
 function WalletSync() {
   const { publicKey, connected } = useWallet();
-  const setWallet = useStore((s) => s.setWallet);
+  const meId = useStore((s) => s.meId);
+  const saved = useStore((s) => s.earn?.wallet ?? null);
+  const act = useStore((s) => s.act);
+  const address = connected && publicKey ? publicKey.toBase58() : null;
   useEffect(() => {
-    const current = useStore.getState().wallet;
-    if (connected && publicKey) {
-      const address = publicKey.toBase58();
-      if (current?.address !== address) setWallet({ address, mock: false });
-    } else if (current && !current.mock) setWallet(null);
-  }, [connected, publicKey, setWallet]);
+    if (meId && address && address !== saved) void act('wallet', { address });
+  }, [meId, address, saved, act]);
   return null;
 }
 
-const DEMO_ADDRESS = 'DEMo1111111111111111111111111111111111111YAWP';
-
 export function WalletButton({ full }: { full?: boolean }) {
   const [open, setOpen] = useState(false);
-  const wallet = useStore((s) => s.wallet);
-  const setWallet = useStore((s) => s.setWallet);
-  const toast = useStore((s) => s.toast);
-  const { wallets, select, connect, disconnect, wallet: selected, connected, connecting } = useWallet();
+  const meId = useStore((s) => s.meId);
+  const saved = useStore((s) => s.earn?.wallet ?? null);
+  const { act, toast } = useStore.getState();
+  const { wallets, select, connect, disconnect, wallet: selected, connected, connecting, publicKey } = useWallet();
   const wants = useRef(false);
+  const address = saved ?? (connected && publicKey ? publicKey.toBase58() : null);
 
   // After the user picks a wallet, connect once the adapter is selected.
   useEffect(() => {
@@ -62,8 +60,8 @@ export function WalletButton({ full }: { full?: boolean }) {
   const installed = wallets.filter((w) => w.readyState === WalletReadyState.Installed);
 
   const disconnectAll = async () => {
-    if (wallet && !wallet.mock) await disconnect().catch(() => {});
-    setWallet(null);
+    await disconnect().catch(() => {});
+    if (meId) await act('wallet', { address: null });
     setOpen(false);
   };
 
@@ -71,15 +69,14 @@ export function WalletButton({ full }: { full?: boolean }) {
     <>
       <button className={full ? 'btn-ghost w-full' : 'btn-ghost'} onClick={() => setOpen(true)}>
         <Wallet size={16} />
-        {wallet ? <span className="num">{shortAddr(wallet.address)}</span> : 'Connect wallet'}
-        {wallet?.mock && <span className="mock">Demo</span>}
+        {address ? <span className="num">{shortAddr(address)}</span> : 'Connect wallet'}
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={wallet ? 'Your wallet' : 'Connect a Solana wallet'}>
-        {wallet ? (
+      <Modal open={open} onClose={() => setOpen(false)} title={address ? 'Your wallet' : 'Connect a Solana wallet'}>
+        {address ? (
           <div className="space-y-4">
-            <p className="num break-all rounded-2xl bg-bg p-4 text-sm">{wallet.address}</p>
-            {wallet.mock && <p className="text-sm text-dim">This is a demo address so you can try the earn flow. It is not a real wallet and cannot receive funds.</p>}
-            <button className="btn-ghost w-full" onClick={disconnectAll}>Disconnect</button>
+            <p className="num break-all rounded-2xl bg-bg p-4 text-sm">{address}</p>
+            <p className="text-sm text-dim">This public address is saved to your profile for future payouts.</p>
+            <button className="btn-ghost w-full" onClick={disconnectAll}>Disconnect and remove</button>
           </div>
         ) : (
           <div className="space-y-3">
@@ -97,9 +94,6 @@ export function WalletButton({ full }: { full?: boolean }) {
                 No Solana wallet was found in this browser. Install Phantom, Solflare or Backpack, then reload this page.
               </p>
             )}
-            <button className="btn-ghost w-full" onClick={() => { setWallet({ address: DEMO_ADDRESS, mock: true }); setOpen(false); }}>
-              Use a demo wallet instead
-            </button>
             <p className="flex gap-2 pt-2 text-xs text-dim">
               <ShieldCheck size={16} className="shrink-0 text-mint" />
               Yawp never asks for your seed phrase or private key. Connecting only shares your public address.

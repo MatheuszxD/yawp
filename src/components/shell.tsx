@@ -6,14 +6,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { Bell, Bookmark, Coins, Compass, Home, Mail, Menu, Moon, PenLine, Search, Settings, Sun, Target, Trophy, User as UserIcon, CircleDollarSign, X } from 'lucide-react';
-import { MOCK_EPOCH, REWARDS, TOKEN } from '@/lib/config';
-import { MOCK_TRENDS, MOCK_USERS } from '@/lib/mock';
-import { currentPoolSol, levelFromXp } from '@/lib/rewards';
+import { PAYOUTS_LIVE, REWARDS, TOKEN } from '@/lib/config';
+import { levelFromXp } from '@/lib/rewards';
 import { useMe, useStore } from '@/lib/store';
 import { compact } from '@/lib/utils';
 import { Modal } from './overlays';
 import { Composer, FollowButton } from './social';
-import { Avatar, CountUp, Loader, Logo, LogoMark, Meter, useHydrated } from './ui';
+import { Avatar, CountUp, Empty, Loader, Logo, LogoMark, Meter } from './ui';
 import { WalletButton } from './wallet';
 
 const PUBLIC = ['/token', '/leaderboard'];
@@ -33,7 +32,7 @@ const NAV = [
 export function ThemeToggle() {
   const stored = useStore((s) => s.theme);
   const setTheme = useStore((s) => s.setTheme);
-  const theme = useHydrated() ? stored : 'dark';
+  const theme = stored;
   return (
     <button className="btn-quiet !p-2.5" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
       <motion.span key={theme} initial={{ rotate: -90, scale: 0.4, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 16 }}>
@@ -72,7 +71,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 function MeChip() {
   const me = useMe();
-  const xp = useStore((s) => s.xp);
+  const xp = useStore((s) => s.earn?.xp ?? 0);
   if (!me) return <Link href="/signup" className="btn-primary w-full">Join Yawp</Link>;
   const lv = levelFromXp(xp);
   return (
@@ -94,7 +93,10 @@ function RightRail() {
   const [q, setQ] = useState('');
   const meId = useStore((s) => s.meId);
   const following = useStore((s) => s.following);
-  const suggestions = MOCK_USERS.filter((u) => !following.includes(u.id) && u.id !== meId).slice(0, 3);
+  const users = useStore((s) => s.users);
+  const trends = useStore((s) => s.trends);
+  const week = useStore((s) => s.earn?.week ?? 0);
+  const suggestions = Object.values(users).filter((u) => !following.includes(u.id) && u.id !== meId).sort((a, b) => b.followers - a.followers).slice(0, 3);
   return (
     <aside className="sticky top-0 hidden h-screen w-[21.5rem] shrink-0 flex-col gap-4 overflow-y-auto px-5 py-4 xl:flex">
       <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/explore?q=${encodeURIComponent(q.trim())}`); }} className="relative" role="search">
@@ -102,22 +104,28 @@ function RightRail() {
         <input className="input !rounded-full !pl-11" placeholder="Search people, yawps and tags" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
       </form>
 
-      <Link href="/token" className="card relative block overflow-hidden p-5 transition hover:border-accent">
+      <Link href={meId ? '/earn' : '/token'} className="card relative block overflow-hidden p-5 transition hover:border-accent">
         <span className="absolute -right-10 -top-10 h-32 w-32 animate-drift rounded-full bg-yolk/20 blur-2xl" />
-        <span className="flex items-center justify-between text-sm text-dim">Community pool, week {MOCK_EPOCH.number} <span className="mock">Mock</span></span>
-        <span className="mt-1 block font-display text-4xl font-extrabold"><CountUp value={currentPoolSol()} decimals={1} /> <span className="text-lg text-dim">SOL</span></span>
-        <span className="mt-1 block text-sm text-dim">{REWARDS.communitySharePct}% of the {MOCK_EPOCH.feesReceivedSol} SOL in fees received so far. Closes in {MOCK_EPOCH.endsInHours}h.</span>
+        <span className="text-sm text-dim">{meId ? 'Your points this week' : 'Community rewards'}</span>
+        {meId && <span className="mt-1 block font-display text-4xl font-extrabold"><CountUp value={week} /> <span className="text-lg text-dim">pts</span></span>}
+        <span className="mt-1 block text-sm text-dim">
+          {PAYOUTS_LIVE
+            ? `${REWARDS.communitySharePct}% of the fees the project receives each week is shared by points.`
+            : `Points are counting now. Payouts open after $${TOKEN.ticker} launches and fees start arriving.`}
+        </span>
       </Link>
 
-      <section className="card p-2">
-        <h2 className="px-3 pb-1 pt-3 text-lg font-bold">Trending</h2>
-        {MOCK_TRENDS.slice(0, 5).map((t) => (
-          <Link key={t.tag} href={`/explore?q=${encodeURIComponent('#' + t.tag)}`} className="flex items-baseline justify-between rounded-2xl px-3 py-2 transition hover:bg-raised">
-            <span><span className="font-semibold">#{t.tag}</span><span className="block text-xs text-dim">{t.note}</span></span>
-            <span className="num text-xs text-dim">{compact(t.posts)} yawps</span>
-          </Link>
-        ))}
-      </section>
+      {trends.length > 0 && (
+        <section className="card p-2">
+          <h2 className="px-3 pb-1 pt-3 text-lg font-bold">Trending</h2>
+          {trends.slice(0, 5).map((t) => (
+            <Link key={t.tag} href={`/explore?q=${encodeURIComponent('#' + t.tag)}`} className="flex items-baseline justify-between rounded-2xl px-3 py-2 transition hover:bg-raised">
+              <span className="font-semibold">#{t.tag}</span>
+              <span className="num text-xs text-dim">{compact(t.posts)} {t.posts === 1 ? 'yawp' : 'yawps'}</span>
+            </Link>
+          ))}
+        </section>
+      )}
 
       {suggestions.length > 0 && (
         <section className="card p-2">
@@ -131,26 +139,14 @@ function RightRail() {
           ))}
         </section>
       )}
-      <p className="px-3 text-xs text-dim">Prototype running on mock data. Rewards depend on fees actually received and are never guaranteed.</p>
+      <p className="px-3 text-xs text-dim">Rewards depend on fees the project actually receives and are never guaranteed.</p>
     </aside>
   );
 }
 
-/** Stand-in for a realtime subscription: other members react to you every so often. */
-function LiveActivity() {
-  const meId = useStore((s) => s.meId);
-  const simulate = useStore((s) => s.simulateEngagement);
-  useEffect(() => {
-    if (!meId) return;
-    const first = setTimeout(simulate, 12_000);
-    const loop = setInterval(simulate, 38_000);
-    return () => { clearTimeout(first); clearInterval(loop); };
-  }, [meId, simulate]);
-  return null;
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const hydrated = useHydrated();
+  const ready = useStore((s) => s.ready);
+  const loadError = useStore((s) => s.loadError);
   const path = usePathname();
   const router = useRouter();
   const meId = useStore((s) => s.meId);
@@ -159,16 +155,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isPublic = PUBLIC.some((p) => path.startsWith(p));
 
   useEffect(() => {
-    if (hydrated && !meId && !isPublic) router.replace('/login');
-  }, [hydrated, meId, isPublic, router]);
+    if (ready && !loadError && !meId && !isPublic) router.replace('/login');
+  }, [ready, loadError, meId, isPublic, router]);
 
-  if (!hydrated || (!meId && !isPublic)) return <Loader />;
+  if (!ready) return <Loader />;
+  if (loadError) return <div className="grid min-h-screen place-items-center"><Empty title="Yawp could not load" hint={loadError} action={<button className="btn-primary" onClick={() => location.reload()}>Reload</button>} /></div>;
+  if (!meId && !isPublic) return <Loader />;
 
   const bottom = [NAV[0], NAV[1], NAV[5], NAV[2], NAV[6]];
 
   return (
     <div className="mx-auto flex min-h-screen max-w-[82rem]">
-      <LiveActivity />
       <aside className="sticky top-0 hidden h-screen w-[17rem] shrink-0 flex-col gap-4 px-4 py-5 lg:flex">
         <Link href="/feed" className="px-3" aria-label="Yawp home"><Logo /></Link>
         <div className="mt-2 flex-1 overflow-y-auto"><NavLinks /></div>

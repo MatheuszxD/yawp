@@ -36,16 +36,9 @@ export const BADGES: Record<string, { label: string; tone: 'yolk' | 'shout' | 'm
   newcomer: { label: 'New voice', tone: 'shout' },
 };
 
+/** Targets for the community progress bars. Progress comes from live counts. */
 export const COMMUNITY_MILESTONES = [
-  { label: '10,000 members', current: 8420, target: 10000, reward: 'Everyone active that week gets the Ten Thousand badge' },
-  { label: '1M yawps posted', current: 612000, target: 1000000, reward: 'One-off bonus epoch from the community reserve' },
-  { label: '500 SOL paid to members', current: 287, target: 500, reward: 'Member vote on the next feature' },
+  { key: 'members' as const, label: '1,000 members', target: 1000 },
+  { key: 'posts' as const, label: '10,000 yawps posted', target: 10000 },
+  { key: 'pointsAwarded' as const, label: '1,000,000 points earned', target: 1000000 },
 ];
-
-export const WEEKLY_COMPETITION = {
-  title: 'Best explainer of the week',
-  brief: 'Explain one thing you know well in a single yawp. Most bookmarked wins.',
-  prize: 'Bonus share of the weekly pool, split across the top 25',
-  endsInHours: 61,
-  tag: 'explainit',
-};

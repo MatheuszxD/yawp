@@ -1,4 +1,4 @@
-import { MOCK_EPOCH, REWARDS } from './config';
+import { REWARDS } from './config';
 
 /**
  * Rewards model
@@ -32,6 +32,3 @@ export function levelFromXp(xp: number) {
   const next = xpForLevel(level + 1);
   return { level, base, next, progress: (xp - base) / (next - base) };
 }
-
-export const currentPoolSol = () => poolFor(MOCK_EPOCH.feesReceivedSol);
-export const solPerPoint = () => currentPoolSol() / MOCK_EPOCH.totalPoints;

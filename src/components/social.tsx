@@ -5,39 +5,48 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import clsx from 'clsx';
-import { BadgeCheck, Bookmark, Clapperboard, Flag, Heart, ImageIcon, MessageCircle, MoreHorizontal, Repeat2, Sticker, VolumeX, X } from 'lucide-react';
+import { BadgeCheck, Bookmark, Clapperboard, Flag, Heart, ImageIcon, MessageCircle, MoreHorizontal, Repeat2, Sticker, Trash2, VolumeX, X } from 'lucide-react';
 import { useMe, useStore } from '@/lib/store';
 import type { Media, Post, User } from '@/lib/types';
 import { compact, timeAgo } from '@/lib/utils';
 import { BADGES } from '@/lib/gamification';
 import { Modal } from './overlays';
-import { Avatar, GenArt, MediaView } from './ui';
+import { Avatar, MediaView } from './ui';
 
 const MAX = 500;
-const GIF_SEEDS = [201, 202, 203, 204, 205, 206];
+const ACCEPT = { image: 'image/jpeg,image/png,image/webp', video: 'video/mp4,video/webm', gif: 'image/gif' };
 
 export function Composer({ autoFocus, onDone, placeholder = 'Say it loud' }: { autoFocus?: boolean; onDone?: () => void; placeholder?: string }) {
   const me = useMe();
   const createPost = useStore((s) => s.createPost);
   const toast = useStore((s) => s.toast);
   const [text, setText] = useState('');
-  const [media, setMedia] = useState<Media | undefined>();
-  const [gifs, setGifs] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  const [accept, setAccept] = useState('image/*');
+  const [file, setFile] = useState<File | undefined>();
+  const [preview, setPreview] = useState<Media | undefined>();
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const [accept, setAccept] = useState(ACCEPT.image);
   if (!me) return null;
 
-  const pick = (kind: 'image' | 'video') => { setAccept(kind === 'image' ? 'image/*' : 'video/*'); setTimeout(() => file.current?.click(), 0); };
+  const pick = (kind: keyof typeof ACCEPT) => { setAccept(ACCEPT[kind]); setTimeout(() => input.current?.click(), 0); };
+  const clear = () => { if (preview) URL.revokeObjectURL(preview.url); setFile(undefined); setPreview(undefined); };
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    if (f.size > 25 * 1024 * 1024) return toast('That file is over 25 MB. Pick a smaller one.', 'warn');
-    setMedia({ type: f.type.startsWith('video') ? 'video' : f.type === 'image/gif' ? 'gif' : 'image', url: URL.createObjectURL(f) });
+    const isPhoto = f.type.startsWith('image/') && f.type !== 'image/gif';
+    // Photos are resized before upload, so only GIFs and videos need the size check here.
+    if (!isPhoto && f.size > 4 * 1024 * 1024) return toast('GIFs and videos can be up to 4 MB. Pick a smaller file.', 'warn');
+    clear();
+    setFile(f);
+    setPreview({ type: f.type.startsWith('video') ? 'video' : f.type === 'image/gif' ? 'gif' : 'image', url: URL.createObjectURL(f) });
   };
-  const submit = () => {
-    if (!text.trim() && !media) return;
-    if (createPost(text, media)) { setText(''); setMedia(undefined); setGifs(false); onDone?.(); }
+  const submit = async () => {
+    if (busy || (!text.trim() && !file)) return;
+    setBusy(true);
+    const ok = await createPost(text, file);
+    setBusy(false);
+    if (ok) { setText(''); clear(); onDone?.(); }
   };
   const left = MAX - text.length;
 
@@ -48,36 +57,22 @@ export function Composer({ autoFocus, onDone, placeholder = 'Say it loud' }: { a
         <textarea
           autoFocus={autoFocus} value={text} maxLength={MAX} rows={text.length > 90 ? 4 : 2} placeholder={placeholder} aria-label="Write a yawp"
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void submit(); }}
           className="w-full resize-none bg-transparent pt-2 font-display text-xl placeholder:text-dim/60 focus:outline-none"
         />
-        {media && (
+        {preview && (
           <div className="relative">
-            <MediaView media={media} />
-            <button className="absolute right-3 top-6 grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white" onClick={() => setMedia(undefined)} aria-label="Remove attachment"><X size={16} /></button>
+            <MediaView media={preview} />
+            <button className="absolute right-3 top-6 grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white" onClick={clear} aria-label="Remove attachment"><X size={16} /></button>
           </div>
         )}
-        <AnimatePresence>
-          {gifs && (
-            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                {GIF_SEEDS.map((s) => (
-                  <button key={s} className="aspect-video overflow-hidden rounded-xl border border-line transition hover:scale-[1.03]" onClick={() => { setMedia({ type: 'gif', seed: s }); setGifs(false); }} aria-label="Attach this demo GIF">
-                    <GenArt seed={s} animated />
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-dim">Demo GIFs generated in the browser. Connect a GIF provider to replace them.</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
         <div className="mt-3 flex items-center gap-1">
-          <input ref={file} type="file" accept={accept} hidden onChange={onFile} />
+          <input ref={input} type="file" accept={accept} hidden onChange={onFile} />
           <button className="btn-quiet !p-2" onClick={() => pick('image')} aria-label="Attach an image"><ImageIcon size={18} /></button>
           <button className="btn-quiet !p-2" onClick={() => pick('video')} aria-label="Attach a video"><Clapperboard size={18} /></button>
-          <button className={clsx('btn-quiet !p-2', gifs && '!text-accent')} onClick={() => setGifs((g) => !g)} aria-label="Attach a GIF"><Sticker size={18} /></button>
+          <button className="btn-quiet !p-2" onClick={() => pick('gif')} aria-label="Attach a GIF"><Sticker size={18} /></button>
           <span className={clsx('num ml-auto text-xs', left < 40 ? 'text-shout' : 'text-dim')}>{left}</span>
-          <button className="btn-primary" disabled={!text.trim() && !media} onClick={submit}>Post</button>
+          <button className="btn-primary" disabled={busy || (!text.trim() && !file)} onClick={() => void submit()}>{busy ? 'Posting' : 'Post'}</button>
         </div>
       </div>
     </div>
@@ -118,7 +113,8 @@ export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
   const reposted = useStore((s) => s.reposted.includes(post.id));
   const saved = useStore((s) => s.bookmarked.includes(post.id));
   const meId = useStore((s) => s.meId);
-  const { toggleLike, toggleRepost, toggleBookmark, toggleMute, report } = useStore.getState();
+  const { toggleLike, toggleRepost, toggleBookmark, toggleMute, act } = useStore.getState();
+  const remove = async () => { if (await act('deletePost', { id: post.id })) { useStore.setState((s) => ({ posts: s.posts.filter((p) => p.id !== post.id) })); if (detail) router.push('/feed'); } };
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [pop, setPop] = useState(0);
@@ -148,6 +144,7 @@ export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
               {menu && (
                 <motion.div initial={{ opacity: 0, scale: 0.9, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} className="card absolute right-0 top-9 z-10 w-52 origin-top-right overflow-hidden p-1 shadow-2xl" onClick={(e) => e.stopPropagation()}>
                   <button className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm hover:bg-raised" onClick={() => { setMenu(false); setReporting(true); }}><Flag size={16} /> Report this yawp</button>
+                  {post.authorId === meId && <button className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm text-shout hover:bg-raised" onClick={() => { setMenu(false); void remove(); }}><Trash2 size={16} /> Delete this yawp</button>}
                   {post.authorId !== meId && <button className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm hover:bg-raised" onClick={() => { toggleMute(author.id); setMenu(false); }}><VolumeX size={16} /> Mute @{author.handle}</button>}
                 </motion.div>
               )}
@@ -171,9 +168,9 @@ export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
       <Modal open={reporting} onClose={() => setReporting(false)} title="Report this yawp">
         <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
           {REASONS.map((r) => (
-            <button key={r} className="w-full rounded-2xl border border-line px-4 py-3 text-left text-sm transition hover:bg-raised" onClick={() => { report('post', post.id, r); setReporting(false); }}>{r}</button>
+            <button key={r} className="w-full rounded-2xl border border-line px-4 py-3 text-left text-sm transition hover:bg-raised" onClick={() => { void act('report', { targetType: 'post', targetId: post.id, reason: r }); setReporting(false); }}>{r}</button>
           ))}
-          <p className="pt-2 text-xs text-dim">Reports go to the moderation queue. Accounts confirmed as bots lose their points for the week.</p>
+          <p className="pt-2 text-xs text-dim">Reports go to the moderation queue for review.</p>
         </div>
       </Modal>
     </article>

@@ -18,13 +18,12 @@ export const TOKEN = {
   chartUrl: process.env.NEXT_PUBLIC_TOKEN_CHART_URL ?? '',
   buyUrl: process.env.NEXT_PUBLIC_TOKEN_BUY_URL ?? '',
   supply: 1_000_000_000,
-  tokenomics: [
-    { label: 'Public liquidity', pct: 80, note: 'Tradable from launch' },
-    { label: 'Community reserve', pct: 10, note: 'Competitions and milestones' },
-    { label: 'Team', pct: 7, note: 'Locked, linear vesting' },
-    { label: 'Partners', pct: 3, note: 'Integrations and listings' },
-  ],
+  /** Fill in the real allocation before publishing it, e.g. { label: 'Public liquidity', pct: 80, note: '' }. Empty hides the chart. */
+  tokenomics: [] as { label: string; pct: number; note: string }[],
 };
+
+/** Flip to true only when fees are being received and paid out on-chain. Until then the app shows points, never balances. */
+export const PAYOUTS_LIVE = false;
 
 export const REWARDS = {
   /** Share of fees actually received by the project that funds the community pool. */
@@ -38,10 +37,8 @@ export const REWARDS = {
   epochDays: 7,
   /** No single account can take more than this share of one epoch's pool. */
   perUserEpochCapPct: 2,
-  minWithdrawSol: 0.05,
   /** Accounts under this reputation earn XP but no pool points. */
   minReputation: 30,
-  minAccountAgeDays: 3,
   actions: {
     post: { points: 20, xp: 25, dailyCap: 8, label: 'Posted a yawp' },
     comment: { points: 8, xp: 10, dailyCap: 20, label: 'Left a comment' },
@@ -50,12 +47,4 @@ export const REWARDS = {
     checkin: { points: 10, xp: 20, dailyCap: 1, label: 'Daily check-in' },
     engagement: { points: 4, xp: 6, dailyCap: 60, label: 'Someone engaged with your yawp' },
   } satisfies Record<ActionKind, { points: number; xp: number; dailyCap: number; label: string }>,
-};
-
-/** Mock network-wide numbers used until real indexing exists. */
-export const MOCK_EPOCH = {
-  number: 14,
-  feesReceivedSol: 412.6,
-  totalPoints: 2_840_000,
-  endsInHours: 61,
 };

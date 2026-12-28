@@ -1,10 +1,6 @@
 import type { Post } from './types';
 
-/**
- * Client-side heuristics for the prototype. In production these same checks run on the server
- * (Supabase Edge Function or Postgres trigger) where they cannot be bypassed, and sit next to
- * a real challenge (Turnstile / hCaptcha) and wallet-age checks.
- */
+/** Spam and rate checks. They run on the server for every post (see src/lib/server/actions.ts). */
 
 export interface AbuseVerdict { ok: boolean; reason?: string; spamScore: number }
 
@@ -33,9 +29,4 @@ export function checkPost(text: string, myRecent: Post[], now = Date.now()): Abu
     return { ok: false, reason: 'You already posted this. Duplicate yawps are blocked.', spamScore: score };
   if (score >= 60) return { ok: false, reason: 'This looks like spam or a scam, so it was not posted.', spamScore: score };
   return { ok: true, spamScore: score };
-}
-
-/** Sign-up bot checks: hidden honeypot field and a minimum time to fill the form. */
-export function looksAutomated(honeypot: string, startedAt: number) {
-  return honeypot.length > 0 || Date.now() - startedAt < 1500;
 }

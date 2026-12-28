@@ -13,7 +13,7 @@ function Messages() {
   const params = useSearchParams();
   const users = useStore((s) => s.users);
   const conversations = useStore((s) => s.conversations);
-  const { sendMessage, openConversation } = useStore.getState();
+  const act = useStore((s) => s.act);
   const startWith = Object.values(users).find((u) => u.handle === params.get('u'))?.id ?? null;
   const [activeUser, setActiveUser] = useState<string | null>(startWith);
   const [text, setText] = useState('');
@@ -23,13 +23,15 @@ function Messages() {
   const other = activeUser ? users[activeUser] : null;
   const count = conv?.messages.length ?? 0;
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [count, activeUser]);
-  useEffect(() => { if (conv?.unread) openConversation(conv.id); }, [conv, openConversation]);
+  const unread = conv?.unread ?? 0;
+  useEffect(() => { if (unread && activeUser) void act('readConversation', { userId: activeUser }); }, [unread, activeUser, act]);
 
   const send = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeUser || !text.trim()) return;
-    sendMessage(activeUser, text);
+    const body = text;
     setText('');
+    void act('message', { userId: activeUser, text: body }).then((ok) => { if (!ok) setText(body); });
   };
 
   return (
@@ -39,6 +41,7 @@ function Messages() {
         {conversations.length === 0 && <Empty title="No messages yet" hint="Open someone’s profile and tap the envelope to start a conversation." />}
         {conversations.map((c) => {
           const u = users[c.userId];
+          if (!u) return null;
           const last = c.messages[c.messages.length - 1];
           return (
             <button key={c.id} onClick={() => setActiveUser(c.userId)} className={clsx('flex w-full items-center gap-3 border-b border-line px-5 py-4 text-left transition hover:bg-surface', activeUser === c.userId && 'bg-surface')}>

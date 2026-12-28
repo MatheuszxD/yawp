@@ -1,7 +1,7 @@
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const todayKey = (d = new Date()) => d.toISOString().slice(0, 10);
 
-/** Deterministic PRNG so mock art and mock series look the same on every render. */
+/** Deterministic PRNG so generated avatars and banners look the same on every render. */
 export function rng(seed: number) {
   let a = seed >>> 0;
   return () => {

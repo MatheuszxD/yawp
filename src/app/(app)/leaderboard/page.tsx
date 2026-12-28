@@ -6,11 +6,8 @@ import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { Crown } from 'lucide-react';
 import { UserLine } from '@/components/social';
-import { Avatar, PageHeader } from '@/components/ui';
-import { MOCK_EPOCH } from '@/lib/config';
-import { currentPoolSol, estimatePayout } from '@/lib/rewards';
+import { Avatar, Empty, PageHeader } from '@/components/ui';
 import { useStore } from '@/lib/store';
-import { sol } from '@/lib/utils';
 
 const RANGES = ['This week', 'All time'] as const;
 
@@ -18,23 +15,23 @@ export default function LeaderboardPage() {
   const users = useStore((s) => s.users);
   const meId = useStore((s) => s.meId);
   const [range, setRange] = useState<(typeof RANGES)[number]>('This week');
-  const rows = useMemo(() => {
-    const k = range === 'This week' ? 1 : 11.4;
-    return Object.values(users).map((u) => ({ u, pts: Math.round(u.points * (u.id === meId ? 1 : k)) })).sort((a, b) => b.pts - a.pts);
-  }, [users, range, meId]);
-  const pool = currentPoolSol();
+  const board = useStore((s) => s.leaderboard);
+  const rows = useMemo(
+    () => (range === 'This week' ? board.week : board.all).map((r) => ({ u: users[r.userId], pts: r.pts })).filter((r) => r.u),
+    [board, range, users],
+  );
   const podium = [rows[1], rows[0], rows[2]];
   const heights = ['h-24', 'h-32', 'h-20'];
 
   return (
     <>
-      <PageHeader title="Leaderboard" sub="Ranked by points earned from real activity" right={<span className="mock">Mock data</span>} />
+      <PageHeader title="Leaderboard" sub="Ranked by points earned from real activity" />
       <div className="flex gap-2 p-5 pb-0">
         {RANGES.map((r) => <button key={r} onClick={() => setRange(r)} className={range === r ? 'btn-primary' : 'btn-ghost'}>{r}</button>)}
       </div>
 
       <div className="flex items-end justify-center gap-3 px-5 pt-10 sm:gap-6">
-        {podium.map((row, i) => row && (
+        {rows.length >= 3 && podium.map((row, i) => row && (
           <Link key={row.u.id} href={`/u/${row.u.handle}`} className="flex w-28 flex-col items-center sm:w-36">
             {i === 1 && <motion.span animate={{ y: [0, -5, 0], rotate: [-8, 8, -8] }} transition={{ repeat: Infinity, duration: 2.4 }} className="text-yolk"><Crown size={30} fill="currentColor" /></motion.span>}
             <Avatar seed={row.u.seed} name={row.u.name} src={row.u.avatar} size={i === 1 ? 76 : 58} ring={i === 1} />
@@ -56,13 +53,13 @@ export default function LeaderboardPage() {
               <span className="min-w-0 flex-1"><UserLine user={row.u} />{row.u.id === meId && <span className="text-xs text-accent">This is you</span>}</span>
               <span className="num text-right">
                 <b>{row.pts.toLocaleString()}</b> <span className="text-sm text-dim">pts</span>
-                {range === 'This week' && <span className="block text-xs text-mint">est. {sol(estimatePayout(row.pts, MOCK_EPOCH.totalPoints, pool), 4)} SOL</span>}
               </span>
             </Link>
           </motion.li>
         ))}
       </ol>
-      <p className="p-5 text-xs text-dim">Estimates are based on fees received so far this week and change until the week closes. Accounts flagged as bots are removed before payouts.</p>
+      {rows.length === 0 && <Empty title="No points on the board yet" hint="The first people to post, comment and check in this week will show up here." />}
+      <p className="p-5 text-xs text-dim">Weeks run Monday to Sunday, UTC. Accounts confirmed as bots are removed from the board.</p>
     </>
   );
 }

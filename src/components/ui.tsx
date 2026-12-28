@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { rng } from '@/lib/utils';
 import type { Media } from '@/lib/types';
-import { Pause, Play } from 'lucide-react';
 
 export function useHydrated() {
   const [ok, setOk] = useState(false);
@@ -59,7 +58,7 @@ export function Avatar({ seed, name, size = 44, ring, src }: { seed: number; nam
 
 const ART = ['#FFD60A', '#FF3D8B', '#3DF2C0', '#7C5CFF', '#F2EEFF'];
 
-/** Deterministic generated artwork standing in for uploaded media in mock posts. */
+/** Deterministic generated artwork used for profile banners. */
 export function GenArt({ seed, animated, className }: { seed: number; animated?: boolean; className?: string }) {
   const shapes = useMemo(() => {
     const r = rng(seed);
@@ -69,7 +68,7 @@ export function GenArt({ seed, animated, className }: { seed: number; animated?:
   }, [seed]);
   const bg = useMemo(() => ['#1A1145', '#2A1470', '#3B0F52'][seed % 3], [seed]);
   return (
-    <svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" className={clsx('h-full w-full', className)} role="img" aria-label="Generated demo artwork">
+    <svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" className={clsx('h-full w-full', className)} role="img" aria-label="Generated banner artwork">
       <rect width="400" height="240" fill={bg} />
       {shapes.map((s) => (
         <circle
@@ -83,35 +82,13 @@ export function GenArt({ seed, animated, className }: { seed: number; animated?:
 }
 
 export function MediaView({ media }: { media: Media }) {
-  const [playing, setPlaying] = useState(false);
-  const frame = 'relative mt-3 aspect-[5/3] overflow-hidden rounded-2xl border border-line bg-raised';
-  if (media.url) {
-    return media.type === 'video'
-      ? <div className={frame}><video src={media.url} controls className="h-full w-full object-cover" /></div>
-      // eslint-disable-next-line @next/next/no-img-element
-      : <div className={frame}><img src={media.url} alt="Attached by the author" className="h-full w-full object-cover" /></div>;
-  }
-  const seed = media.seed ?? 1;
-  if (media.type === 'video') {
-    return (
-      <div className={frame}>
-        <GenArt seed={seed} animated={playing} />
-        <button onClick={(e) => { e.stopPropagation(); setPlaying((p) => !p); }} className="absolute inset-0 grid place-items-center" aria-label={playing ? 'Pause demo clip' : 'Play demo clip'}>
-          <motion.span whileTap={{ scale: 0.85 }} className={clsx('grid h-14 w-14 place-items-center rounded-full bg-yolk text-night transition-opacity', playing && 'opacity-0 hover:opacity-100')}>
-            {playing ? <Pause size={22} /> : <Play size={22} className="ml-0.5" />}
-          </motion.span>
-        </button>
-        <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">Demo clip</span>
-        {playing && <motion.span className="absolute bottom-0 left-0 h-1 bg-yolk" initial={{ width: 0 }} animate={{ width: '100%' }} transition={{ duration: 12, ease: 'linear' }} onAnimationComplete={() => setPlaying(false)} />}
-      </div>
-    );
-  }
-  return (
-    <div className={frame}>
-      <GenArt seed={seed} animated={media.type === 'gif'} />
-      {media.type === 'gif' && <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">GIF</span>}
-    </div>
-  );
+  const frame = 'relative mt-3 overflow-hidden rounded-2xl border border-line bg-raised';
+  return media.type === 'video'
+    ? <div className={frame}><video src={media.url} controls playsInline preload="metadata" className="max-h-[32rem] w-full bg-black" onClick={(e) => e.stopPropagation()} /></div>
+    // eslint-disable-next-line @next/next/no-img-element
+    : <div className={frame}><img src={media.url} alt="Attached by the author" loading="lazy" className="max-h-[36rem] w-full object-cover" />
+        {media.type === 'gif' && <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">GIF</span>}
+      </div>;
 }
 
 export function CountUp({ value, decimals = 0, prefix = '', suffix = '', className }: { value: number; decimals?: number; prefix?: string; suffix?: string; className?: string }) {

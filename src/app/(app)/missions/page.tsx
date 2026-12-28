@@ -1,14 +1,13 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import Link from 'next/link';
 import clsx from 'clsx';
-import { AudioLines, Check, Ear, Flame, Heart, Lock, Megaphone, Swords, Trophy, Users, Wallet, Zap } from 'lucide-react';
+import { AudioLines, Check, Ear, Flame, Heart, Lock, Megaphone, Trophy, Users, Wallet, Zap } from 'lucide-react';
 import { BadgePill } from '@/components/social';
 import { CountUp, Meter, PageHeader, Rings } from '@/components/ui';
-import { ACHIEVEMENTS, BADGES, COMMUNITY_MILESTONES, DAILY_MISSIONS, WEEKLY_COMPETITION } from '@/lib/gamification';
-import { todaysCounters, useMe, useStore } from '@/lib/store';
-import { compact, todayKey } from '@/lib/utils';
+import { ACHIEVEMENTS, BADGES, COMMUNITY_MILESTONES, DAILY_MISSIONS } from '@/lib/gamification';
+import { useMe, useStore } from '@/lib/store';
+import { compact } from '@/lib/utils';
 
 const ICONS: Record<string, React.ReactNode> = {
   megaphone: <Megaphone />, audio: <AudioLines />, ear: <Ear />, heart: <Heart />, flame: <Flame />, zap: <Zap />, wallet: <Wallet />, users: <Users />, trophy: <Trophy />,
@@ -16,14 +15,17 @@ const ICONS: Record<string, React.ReactNode> = {
 
 export default function MissionsPage() {
   const me = useMe();
-  const counters = todaysCounters(useStore((s) => s.counters));
-  const streak = useStore((s) => s.streak);
-  const lastCheckIn = useStore((s) => s.lastCheckIn);
-  const unlocked = useStore((s) => s.achievements);
-  const { checkIn, claimMission } = useStore.getState();
-  const checkedIn = lastCheckIn === todayKey();
+  const earn = useStore((s) => s.earn);
+  const stats = useStore((s) => s.stats);
+  const act = useStore((s) => s.act);
+  if (!me || !earn) return null;
+  const counters = { ...earn.counters, claimed: earn.claimed };
+  const streak = earn.streak;
+  const unlocked = earn.achievements;
+  const checkedIn = earn.checkedInToday;
+  const checkIn = () => void act('checkin');
+  const claimMission = (id: string) => void act('claim', { missionId: id });
   const done = DAILY_MISSIONS.filter((m) => counters.claimed.includes(m.id)).length;
-  if (!me) return null;
 
   return (
     <>
@@ -69,18 +71,6 @@ export default function MissionsPage() {
           </ul>
         </section>
 
-        <section className="card relative overflow-hidden p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-lg">
-              <p className="flex items-center gap-2 text-sm text-dim"><Swords size={16} /> Weekly competition, ends in {WEEKLY_COMPETITION.endsInHours} hours</p>
-              <h2 className="mt-1 text-2xl font-extrabold">{WEEKLY_COMPETITION.title}</h2>
-              <p className="mt-2 text-dim">{WEEKLY_COMPETITION.brief}</p>
-              <p className="mt-2 text-sm"><b>Prize:</b> {WEEKLY_COMPETITION.prize}. Paid only from fees received that week.</p>
-            </div>
-            <Link href={`/explore?q=${encodeURIComponent('#' + WEEKLY_COMPETITION.tag)}`} className="btn-primary">See entries for #{WEEKLY_COMPETITION.tag}</Link>
-          </div>
-        </section>
-
         <section>
           <h2 className="mb-3 text-lg font-bold">Achievements <span className="num text-sm font-normal text-dim">{unlocked.length} of {ACHIEVEMENTS.length}</span></h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -106,13 +96,12 @@ export default function MissionsPage() {
         </section>
 
         <section>
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-bold">Community milestones <span className="mock">Mock</span></h2>
+          <h2 className="mb-3 text-lg font-bold">Community milestones</h2>
           <div className="space-y-3">
             {COMMUNITY_MILESTONES.map((m) => (
               <div key={m.label} className="card p-5">
-                <div className="mb-2 flex items-baseline justify-between gap-3"><p className="font-semibold">{m.label}</p><p className="num text-sm text-dim">{compact(m.current)} of {compact(m.target)}</p></div>
-                <Meter value={m.current / m.target} tone="shout" />
-                <p className="mt-2 text-sm text-dim">{m.reward}</p>
+                <div className="mb-2 flex items-baseline justify-between gap-3"><p className="font-semibold">{m.label}</p><p className="num text-sm text-dim">{compact(stats[m.key])} of {compact(m.target)}</p></div>
+                <Meter value={stats[m.key] / m.target} tone="shout" />
               </div>
             ))}
           </div>

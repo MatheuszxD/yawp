@@ -4,26 +4,23 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { ArrowUpRight, Check, Copy } from 'lucide-react';
-import { CountUp, LogoMark, PageHeader, Rings } from '@/components/ui';
-import { REWARDS, TOKEN } from '@/lib/config';
-import { MOCK_DISTRIBUTIONS } from '@/lib/mock';
-import { poolFor } from '@/lib/rewards';
+import { LogoMark, PageHeader, Rings } from '@/components/ui';
+import { PAYOUTS_LIVE, REWARDS, TOKEN } from '@/lib/config';
 import { useStore } from '@/lib/store';
-import { sol } from '@/lib/utils';
 
 const COLORS = ['#FFD60A', '#FF3D8B', '#3DF2C0', '#7C5CFF'];
 const tooltipStyle = { background: 'rgb(var(--raised))', border: '1px solid rgb(var(--line))', borderRadius: 14, color: 'rgb(var(--ink))', fontSize: 13 };
 
 const FLOW = [
   { title: 'People trade', body: `Every $${TOKEN.ticker} trade pays a small creator fee, set by the launch platform.` },
-  { title: 'The project receives fees', body: 'Only fees that actually land in the project wallet count. The receiving transactions are published.' },
-  { title: `${REWARDS.communitySharePct}% goes to the pool`, body: 'That share is set aside for members each week. The rest funds the product, moderation and a reserve.' },
+  { title: 'The project receives fees', body: 'Only fees that actually land in the project wallet count. The receiving transactions will be published.' },
+  { title: `${REWARDS.communitySharePct}% goes to the pool`, body: 'That share is set aside for members each week once payouts open. The rest funds the product, moderation and a reserve.' },
   { title: 'Members are paid by points', body: 'Your share of the pool equals your share of the week’s points, up to the per-account cap.' },
 ];
 
 const ROADMAP = [
-  { phase: 'Now', title: 'Prototype', items: ['Full social app on demo data', 'Points, missions and levels', 'Wallet connection'] },
-  { phase: 'Next', title: 'Live network', items: ['Accounts and realtime on Supabase', 'Server-side anti-bot checks', 'Token launch and contract address published'] },
+  { phase: 'Now', title: 'The network is open', items: ['Accounts, feed, messages and notifications', 'Points, missions, levels and leaderboard', 'Wallet connection'] },
+  { phase: 'Next', title: 'Token launch', items: ['Contract address published on this page', 'Chart and purchase links', 'First fees received by the project wallet'] },
   { phase: 'Then', title: 'First payouts', items: ['Weekly fee reports with transaction links', 'On-chain payouts to connected wallets', 'Public payout ledger'] },
   { phase: 'Later', title: 'Member governance', items: ['Votes on the community share', 'Creator tools and tipping', 'Mobile apps'] },
 ];
@@ -44,7 +41,7 @@ export default function TokenPage() {
 
   return (
     <>
-      <PageHeader title={`$${TOKEN.ticker}`} sub="The token that funds the community pool" right={<span className="mock">Mock data</span>} />
+      <PageHeader title={`$${TOKEN.ticker}`} sub="The token that funds the community pool" />
       <div className="space-y-5 p-5">
         <section className="card relative overflow-hidden p-6 sm:p-8">
           <span className="absolute -left-20 -top-24 h-72 w-72 animate-drift rounded-full bg-yolk/20 blur-3xl" />
@@ -65,8 +62,8 @@ export default function TokenPage() {
             ) : <span className="text-sm">Not published yet. Only trust the address shown on this page once it appears.</span>}
           </div>
           <div className="relative mt-4 flex flex-wrap gap-2">
-            {TOKEN.chartUrl ? <a className="btn-ghost" href={TOKEN.chartUrl} target="_blank" rel="noreferrer">View chart <ArrowUpRight size={15} /></a> : <button className="btn-ghost" disabled>Chart link not set</button>}
-            {TOKEN.buyUrl ? <a className="btn-primary" href={TOKEN.buyUrl} target="_blank" rel="noreferrer">Buy ${TOKEN.ticker} <ArrowUpRight size={15} /></a> : <button className="btn-ghost" disabled>Buy link not set</button>}
+            {TOKEN.chartUrl && <a className="btn-ghost" href={TOKEN.chartUrl} target="_blank" rel="noreferrer">View chart <ArrowUpRight size={15} /></a>}
+            {TOKEN.buyUrl && <a className="btn-primary" href={TOKEN.buyUrl} target="_blank" rel="noreferrer">Buy ${TOKEN.ticker} <ArrowUpRight size={15} /></a>}
           </div>
           <p className="relative mt-4 text-xs text-dim">Memecoins are volatile and can go to zero. Holding ${TOKEN.ticker} is not required to earn on Yawp and gives no claim on revenue. This page is not financial advice.</p>
         </section>
@@ -85,8 +82,8 @@ export default function TokenPage() {
         </section>
 
         <div className="grid gap-3 lg:grid-cols-2">
-          {[{ title: 'Tokenomics', sub: `${TOKEN.supply.toLocaleString()} total supply`, data: TOKEN.tokenomics.map((t) => ({ label: t.label, pct: t.pct, note: t.note })) },
-            { title: 'Where received fees go', sub: 'Community share is configurable', data: split.map((s) => ({ ...s, note: '' })) }].map((block) => (
+          {[...(TOKEN.tokenomics.length ? [{ title: 'Tokenomics', sub: `${TOKEN.supply.toLocaleString()} total supply`, data: TOKEN.tokenomics }] : []),
+            { title: 'Where received fees go', sub: 'Applies to fees the project actually receives', data: split.map((s) => ({ ...s, note: '' })) }].map((block) => (
             <section key={block.title} className="card p-5">
               <h2 className="text-lg font-bold">{block.title}</h2>
               <p className="text-sm text-dim">{block.sub}</p>
@@ -113,33 +110,18 @@ export default function TokenPage() {
               </div>
             </section>
           ))}
+          {TOKEN.tokenomics.length === 0 && (
+            <section className="card p-5">
+              <h2 className="text-lg font-bold">Tokenomics</h2>
+              <p className="mt-2 text-sm text-dim">The supply and allocation will be published here together with the contract address. Do not trust figures from any other source.</p>
+            </section>
+          )}
         </div>
 
-        <section className="card overflow-hidden">
-          <div className="p-5 pb-3">
-            <h2 className="text-lg font-bold">Distribution history</h2>
-            <p className="text-sm text-dim">One row per closed week. In production each record links to the on-chain transaction.</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="num w-full min-w-[34rem] text-sm">
-              <thead className="text-left text-dim">
-                <tr className="border-y border-line"><th className="px-5 py-2.5 font-medium">Week</th><th className="px-3 font-medium">Fees received</th><th className="px-3 font-medium">To community</th><th className="px-3 font-medium">Members paid</th><th className="px-5 font-medium">Record</th></tr>
-              </thead>
-              <tbody>
-                {MOCK_DISTRIBUTIONS.map((d) => (
-                  <tr key={d.epoch} className="border-b border-line last:border-0">
-                    <td className="px-5 py-3 font-semibold">{d.epoch}</td>
-                    <td className="px-3">{sol(d.feesSol, 1)} SOL</td>
-                    <td className="px-3 text-mint">{sol(poolFor(d.feesSol), 1)} SOL</td>
-                    <td className="px-3">{d.recipients.toLocaleString()}</td>
-                    <td className="px-5 text-dim">{d.ref}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="border-t border-line p-5 text-sm">
-            Paid to members so far: <b className="text-mint"><CountUp value={MOCK_DISTRIBUTIONS.reduce((a, d) => a + poolFor(d.feesSol), 0)} decimals={1} /> SOL</b> <span className="mock ml-1">Mock</span>
+        <section className="card p-5">
+          <h2 className="text-lg font-bold">Distribution history</h2>
+          <p className="mt-2 text-sm text-dim">
+            {PAYOUTS_LIVE ? 'Each closed week is listed here with the fees received, the amount sent to members and the on-chain transaction.' : 'No distributions yet. Once payouts start, every week is listed here with the fees received, the amount sent to members and the on-chain transaction.'}
           </p>
         </section>
 

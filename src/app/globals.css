@@ -56,7 +56,6 @@
       transition focus:border-accent focus:outline-none;
   }
   .chip { @apply inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs text-dim; }
-  .mock { @apply inline-flex items-center rounded-full bg-shout/15 px-2 py-0.5 text-[11px] font-semibold text-shout; }
   .num { font-variant-numeric: tabular-nums; }
 }
 

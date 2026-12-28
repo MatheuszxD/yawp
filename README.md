@@ -1,48 +1,31 @@
 # Yawp
 
-**Loud pays.** A social network that shares the fees its memecoin generates with the people who post, reply and show up.
+**Loud pays.** A social network built to share the fees its memecoin generates with the people who post, reply and show up.
 
-This is a working prototype. It runs entirely on mock data stored in the browser; balances, payouts and withdrawals are simulated and labelled as such.
+Live at https://yawp-psi.vercel.app. Pushes to `main` deploy automatically on Vercel.
 
-## Run it
+## Run it locally
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+DATABASE_URL=pglite: npm run dev     # in-memory Postgres, nothing to set up
 ```
 
-Node 18.18 or newer. No environment variables are needed for the demo. Copy `.env.example` to `.env.local` when you are ready to connect services.
+Node 18.18 or newer. To use a real database, set `DATABASE_URL` to a Postgres connection string (see `.env.example`). Tables are created automatically on first connect.
 
-## Brand
+## How it is built
 
-| | |
+| Part | Where |
 |---|---|
-| Name | Yawp (a loud, raw shout) |
-| Ticker | $YAWP |
-| Slogan | Loud pays. |
-| Mark | A Y whose arms form an open mouth, with two sound arcs leaving it |
-| Colours | Night `#0F0926` / `#1A1145`, Yolk `#FFD60A`, Shout `#FF3D8B`, Mint `#3DF2C0` (money only), Lilac `#F3F0FF` (light mode) |
-| Type | Bricolage Grotesque (display), Instrument Sans (text) |
-| Motion | One recurring idea: rings radiating outward, like sound |
+| Pages and UI | `src/app`, `src/components` (Next.js, Tailwind, Framer Motion, Recharts) |
+| Client state | `src/lib/store.ts`: loads `/api/state`, sends actions to `/api/rpc`, refreshes every 20 seconds |
+| Server | `src/app/api/*` route handlers, logic in `src/lib/server` |
+| Database | Postgres on Neon. Schema in `src/lib/server/schema.ts` |
+| Accounts | Email and password, scrypt hashes, HTTP-only session cookie (`src/lib/server/auth.ts`) |
+| Wallet | Solana Wallet Adapter with Wallet Standard discovery. Only the public address is stored |
+| Settings | `src/lib/config.ts` and environment variables |
 
-Shortlist that lost: **Tamtam** ($TAM) and **Kooee** ($KOOEE). Check trademark, domain and ticker availability before committing to any name.
-
-## What is in the app
-
-| Route | What it does |
-|---|---|
-| `/` | Landing page: live feed demo in the hero, pool calculator, previews, FAQ |
-| `/signup`, `/login` | Local demo accounts, honeypot and timing bot checks |
-| `/feed` | Composer (text, image, video, GIF), For you and Following tabs |
-| `/post/[id]`, `/u/[handle]` | Post detail with comments, profiles with follow and message |
-| `/explore` | Search across people, posts and tags, trending topics |
-| `/notifications`, `/messages`, `/bookmarks` | Simulated realtime activity, direct messages, saved posts |
-| `/earn` | Balance, daily and weekly estimates, level, rank, charts, limits, withdraw, histories |
-| `/missions` | Streak, daily missions, weekly competition, achievements, badges, milestones |
-| `/leaderboard`, `/token` | Rankings, token page with configurable contract address |
-| `/settings` | Profile, theme, wallet, muted accounts, reports, reset |
-
-## How rewards work
+## Rewards
 
 ```
 pool   = fees actually received by the project in the week × community share
@@ -50,24 +33,14 @@ share  = your points ÷ everyone's points   (capped per account)
 payout = pool × share
 ```
 
-No fees received means no pool. Nothing is promised in advance. The share, caps, point values and daily limits are in `src/lib/config.ts`; the maths is in `src/lib/rewards.ts`.
+Points and XP are granted on the server in `src/lib/server/actions.ts` and recorded in `point_events`. Daily limits, reputation scaling, first-like-only scoring, duplicate and spam detection and rate limits are all enforced there.
 
-Abuse controls in the prototype: daily caps per action, reputation multiplier, first-like-only scoring, duplicate and spam detection, posting rate limit, sign-up honeypot, reporting and muting. They run client-side here. `supabase/schema.sql` moves the caps into a `security definer` function so a modified client cannot bypass them.
+**Payouts are not implemented.** `PAYOUTS_LIVE` in `src/lib/config.ts` is `false`, so the app shows points and never a balance. Turning payouts on needs: a record of fees received per week, a payout job that signs transfers from a project wallet, and a public ledger page.
 
-## Where to plug in real services
+## Before and after launch
 
-| Concern | File | Notes |
-|---|---|---|
-| Database, auth, realtime | `src/lib/supabase.ts`, `supabase/schema.sql` | Each action in `src/lib/store.ts` maps to one call. Schema has RLS on every table. |
-| Wallet | `src/components/wallet.tsx` | Real Solana Wallet Adapter using Wallet Standard discovery. A demo wallet is offered when none is installed. |
-| Token | `src/lib/config.ts`, `.env.example` | Contract address, chart and buy links are env-driven and empty by default. |
-| Payouts | `withdraw` in `src/lib/store.ts` | Currently simulated. Replace with a server-signed transfer. |
-
-The app never asks for a seed phrase or private key and only reads the wallet's public address.
-
-## Before going live
-
-- Move every reward decision to the server. Client-side checks are for feel, not security.
-- Add a real bot challenge at sign-up and a proper moderation queue.
+- Set `NEXT_PUBLIC_TOKEN_CA`, chart and buy links in Vercel once the token exists, and fill `TOKEN.tokenomics` with the real allocation.
+- Confirm `NEXT_PUBLIC_COMMUNITY_SHARE_PCT` (default 50). The site states this number publicly.
+- There is no email verification, password reset or admin screen yet. Moderation is done in the database: set `posts.hidden` or `users.suspended`, and read the `reports` table.
+- Attachments are stored in Postgres (4 MB limit). Move them to object storage as usage grows.
 - Get legal advice. Paying users from token fees touches securities, money transmission, tax and consumer law in most jurisdictions.
-- Publish fee receipts and payouts on-chain so the transparency claim is verifiable.

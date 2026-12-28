@@ -47,6 +47,7 @@ export interface Earn {
 /** Everything the client needs, returned by GET /api/state. */
 export interface AppState {
   meId: string | null;
+  isAdmin: boolean;
   users: User[]; posts: Post[]; comments: Comment[];
   liked: string[]; reposted: string[]; bookmarked: string[]; following: string[]; muted: string[];
   notifications: Notification[]; conversations: Conversation[];
@@ -54,3 +55,12 @@ export interface AppState {
   stats: { members: number; posts: number; pointsAwarded: number };
   earn: Earn | null;
 }
+
+export interface AdminReport {
+  id: string; reason: string; status: 'open' | 'actioned' | 'dismissed'; createdAt: number; reporter: string;
+  targetType: 'post' | 'user'; targetId: string;
+  post?: { text: string; author: string; authorId: string; hidden: boolean };
+  user?: { handle: string; suspended: boolean };
+}
+export interface AdminMember { id: string; handle: string; name: string; suspended: boolean; verified: boolean; isAdmin: boolean; createdAt: number; posts: number }
+export interface AdminData { reports: AdminReport[]; members: AdminMember[]; hidden: { id: string; text: string; author: string }[] }

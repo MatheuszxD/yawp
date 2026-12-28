@@ -105,6 +105,7 @@ export async function getState(uid: string | null): Promise<AppState> {
   let notifications: Notification[] = [];
   let conversations: Conversation[] = [];
   let earn: Earn | null = null;
+  let isAdmin = false;
   const userIds = new Set<string>([...week, ...all].map((r) => r.user_id as string).concat(newest.map((r) => r.id)));
 
   if (uid) {
@@ -120,6 +121,7 @@ export async function getState(uid: string | null): Promise<AppState> {
       earnFor(uid),
     ]);
     mine = { liked, reposted, bookmarked, following, muted };
+    isAdmin = !!(await one(`select 1 as x from users where id = $1 and is_admin`, [uid]));
     earn = e;
     notifications = notes.map((n) => ({ id: n.id, type: n.type, actorId: n.actor_id ?? undefined, postId: n.post_id ?? undefined, text: n.body, createdAt: Number(n.ts), read: !!n.read }));
 
@@ -151,7 +153,7 @@ export async function getState(uid: string | null): Promise<AppState> {
   comments.forEach((c) => userIds.add(c.authorId));
 
   return {
-    meId: uid, users: await usersByIds(userIds), posts, comments, ...mine, notifications, conversations,
+    meId: uid, isAdmin, users: await usersByIds(userIds), posts, comments, ...mine, notifications, conversations,
     trends: trends.map((t) => ({ tag: t.tag, posts: Number(t.n) })),
     leaderboard: { week: week.map((r) => ({ userId: r.user_id, pts: Number(r.pts) })), all: all.map((r) => ({ userId: r.user_id, pts: Number(r.pts) })) },
     stats: { members: Number(stats?.members ?? 0), posts: Number(stats?.posts ?? 0), pointsAwarded: Number(stats?.points ?? 0) },

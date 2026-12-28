@@ -25,6 +25,7 @@ create table if not exists users (
   achievements text[] not null default '{}',
   verified boolean not null default false,
   suspended boolean not null default false,
+  is_admin boolean not null default false,
   created_at timestamptz not null default now()
 );
 create unique index if not exists users_handle_key on users (lower(handle));

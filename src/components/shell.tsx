@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
-import { Bell, Bookmark, Coins, Compass, Home, Mail, Menu, Moon, PenLine, Search, Settings, Sun, Target, Trophy, User as UserIcon, CircleDollarSign, X } from 'lucide-react';
+import { Bell, Bookmark, Coins, Compass, Home, Mail, Menu, Moon, PenLine, Search, Settings, ShieldAlert, Sun, Target, Trophy, User as UserIcon, CircleDollarSign, X } from 'lucide-react';
 import { PAYOUTS_LIVE, REWARDS, TOKEN } from '@/lib/config';
 import { levelFromXp } from '@/lib/rewards';
 import { useMe, useStore } from '@/lib/store';
@@ -47,7 +47,8 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const me = useMe();
   const unread = useStore((s) => s.notifications.filter((n) => !n.read).length);
   const unreadDm = useStore((s) => s.conversations.reduce((a, c) => a + c.unread, 0));
-  const items = [...NAV, ...(me ? [{ href: `/u/${me.handle}`, label: 'Profile', icon: UserIcon }, { href: '/settings', label: 'Settings', icon: Settings }] : [])];
+  const isAdmin = useStore((s) => s.isAdmin);
+  const items = [...NAV, ...(isAdmin ? [{ href: '/admin', label: 'Moderation', icon: ShieldAlert }] : []), ...(me ? [{ href: `/u/${me.handle}`, label: 'Profile', icon: UserIcon }, { href: '/settings', label: 'Settings', icon: Settings }] : [])];
   return (
     <nav className="flex flex-col gap-1" aria-label="Main">
       {items.map(({ href, label, icon: Icon }) => {

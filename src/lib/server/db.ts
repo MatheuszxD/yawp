@@ -20,6 +20,8 @@ async function connect(): Promise<Query> {
     const name = '@electric-sql/pglite';
     const { PGlite } = await import(/* webpackIgnore: true */ name);
     const db = new PGlite();
+    // Local testing only: extra SQL to run against the in-memory database after the schema loads.
+    if (process.env.YAWP_DEV_SQL) setTimeout(() => void db.exec(process.env.YAWP_DEV_SQL!), 3000);
     run = async (text, params = []) => (await db.query(text, params)).rows as Row[];
   } else {
     const sql = neon(url);
@@ -28,6 +30,8 @@ async function connect(): Promise<Query> {
   // First run against an empty database: create the tables and the official account.
   const [{ ready }] = await run(`select to_regclass('public.reports') is not null as ready`);
   if (!ready) for (const statement of STATEMENTS) await run(statement);
+  // Columns added after the first release. Each line is safe to repeat.
+  await run(`alter table users add column if not exists is_admin boolean not null default false`);
   return run;
 }
 

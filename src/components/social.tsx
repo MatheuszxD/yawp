@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import clsx from 'clsx';
-import { BadgeCheck, Bookmark, Clapperboard, Flag, Heart, ImageIcon, MessageCircle, MoreHorizontal, Repeat2, Sticker, Trash2, VolumeX, X } from 'lucide-react';
+import { BadgeCheck, Bookmark, Clapperboard, EyeOff, Flag, Heart, ImageIcon, MessageCircle, MoreHorizontal, Repeat2, Sticker, Trash2, VolumeX, X } from 'lucide-react';
 import { useMe, useStore } from '@/lib/store';
 import type { Media, Post, User } from '@/lib/types';
 import { compact, timeAgo } from '@/lib/utils';
@@ -113,6 +113,7 @@ export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
   const reposted = useStore((s) => s.reposted.includes(post.id));
   const saved = useStore((s) => s.bookmarked.includes(post.id));
   const meId = useStore((s) => s.meId);
+  const isAdmin = useStore((s) => s.isAdmin);
   const { toggleLike, toggleRepost, toggleBookmark, toggleMute, act } = useStore.getState();
   const remove = async () => { if (await act('deletePost', { id: post.id })) { useStore.setState((s) => ({ posts: s.posts.filter((p) => p.id !== post.id) })); if (detail) router.push('/feed'); } };
   const [menu, setMenu] = useState(false);
@@ -145,6 +146,7 @@ export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
                 <motion.div initial={{ opacity: 0, scale: 0.9, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} className="card absolute right-0 top-9 z-10 w-52 origin-top-right overflow-hidden p-1 shadow-2xl" onClick={(e) => e.stopPropagation()}>
                   <button className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm hover:bg-raised" onClick={() => { setMenu(false); setReporting(true); }}><Flag size={16} /> Report this yawp</button>
                   {post.authorId === meId && <button className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm text-shout hover:bg-raised" onClick={() => { setMenu(false); void remove(); }}><Trash2 size={16} /> Delete this yawp</button>}
+                  {isAdmin && <button className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm hover:bg-raised" onClick={async () => { setMenu(false); if (await act('adminHidePost', { id: post.id, hidden: true })) useStore.setState((s) => ({ posts: s.posts.filter((p) => p.id !== post.id) })); }}><EyeOff size={16} /> Hide for everyone</button>}
                   {post.authorId !== meId && <button className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm hover:bg-raised" onClick={() => { toggleMute(author.id); setMenu(false); }}><VolumeX size={16} /> Mute @{author.handle}</button>}
                 </motion.div>
               )}

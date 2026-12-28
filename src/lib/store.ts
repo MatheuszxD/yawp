@@ -24,7 +24,7 @@ async function call(url: string, body: unknown): Promise<ActionResult> {
 
 interface State {
   ready: boolean; loadError: string | null;
-  meId: string | null;
+  meId: string | null; isAdmin: boolean;
   users: Record<string, User>;
   posts: Post[]; comments: Comment[];
   liked: string[]; reposted: string[]; bookmarked: string[]; following: string[]; muted: string[];
@@ -77,9 +77,11 @@ export const useStore = create<State>()((set, get) => {
     set((s) => ({ posts: s.posts.map((p) => (p.id === id ? { ...p, [key]: Math.max(0, p[key] + by) } : p)) }));
 
   let loading: Promise<void> | null = null;
+  /** Posts fetched on demand (search, profiles, direct links). Only these survive a reload of the recent window. */
+  const extra = new Set<string>();
 
   return {
-    ready: false, loadError: null, meId: null, users: {}, posts: [], comments: [],
+    ready: false, loadError: null, meId: null, isAdmin: false, users: {}, posts: [], comments: [],
     liked: [], reposted: [], bookmarked: [], following: [], muted: [],
     notifications: [], conversations: [], trends: [], leaderboard: { week: [], all: [] },
     stats: { members: 0, posts: 0, pointsAwarded: 0 }, earn: null,
@@ -98,8 +100,8 @@ export const useStore = create<State>()((set, get) => {
             const users = { ...s.users, ...Object.fromEntries(d.users.map((u) => [u.id, u])) };
             const freshComments = new Set(d.comments.map((c) => c.id));
             return {
-              ready: true, loadError: null, meId: d.meId, users,
-              posts: [...d.posts, ...s.posts.filter((p) => !fresh.has(p.id) && s.ready)].sort((a, b) => b.createdAt - a.createdAt),
+              ready: true, loadError: null, meId: d.meId, isAdmin: d.isAdmin, users,
+              posts: [...d.posts, ...s.posts.filter((p) => !fresh.has(p.id) && extra.has(p.id))].sort((a, b) => b.createdAt - a.createdAt),
               comments: [...d.comments, ...s.comments.filter((c) => !freshComments.has(c.id) && !fresh.has(c.postId))],
               liked: d.liked, reposted: d.reposted, bookmarked: d.bookmarked, following: d.following, muted: d.muted,
               notifications: d.notifications, conversations: d.conversations, trends: d.trends, leaderboard: d.leaderboard, stats: d.stats, earn: d.earn,
@@ -116,7 +118,7 @@ export const useStore = create<State>()((set, get) => {
 
     merge: (data) => set((s) => {
       const posts = new Map(s.posts.map((p) => [p.id, p]));
-      (data.posts ?? []).forEach((p) => posts.set(p.id, p));
+      (data.posts ?? []).forEach((p) => { posts.set(p.id, p); extra.add(p.id); });
       const comments = new Map(s.comments.map((c) => [c.id, c]));
       (data.comments ?? []).forEach((c) => comments.set(c.id, c));
       return {
@@ -135,7 +137,7 @@ export const useStore = create<State>()((set, get) => {
 
     logout: async () => {
       await call('/api/auth', { mode: 'logout' });
-      set({ meId: null, earn: null, liked: [], reposted: [], bookmarked: [], following: [], muted: [], notifications: [], conversations: [] });
+      set({ meId: null, isAdmin: false, earn: null, liked: [], reposted: [], bookmarked: [], following: [], muted: [], notifications: [], conversations: [] });
     },
 
     /** Runs a server action, shows its toast or celebration, and resyncs. Returns false on failure. */

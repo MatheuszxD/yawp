@@ -216,6 +216,38 @@ const handlers: Record<string, (me: string, p: any) => Promise<Result | void>> =
   },
 };
 
+const OFFICIAL = '00000000-0000-4000-8000-000000000001';
+async function requireAdmin(me: string) {
+  if (!(await one(`select 1 as x from users where id = $1 and is_admin and not suspended`, [me]))) throw new Fail('Only moderators can do that.');
+}
+
+/** Moderation actions. Every one checks the caller is an admin on the server. */
+Object.assign(handlers, {
+  async adminHidePost(me: string, p: any) {
+    await requireAdmin(me);
+    await q(`update posts set hidden = $2 where id = $1`, [uuid(p.id), !!p.hidden]);
+    return { toast: { text: p.hidden ? 'Yawp hidden from everyone.' : 'Yawp restored.', tone: 'ok' } };
+  },
+  async adminSuspend(me: string, p: any) {
+    await requireAdmin(me);
+    const id = uuid(p.userId, 'user');
+    if (id === me || id === OFFICIAL) throw new Fail('That account cannot be suspended.');
+    await q(`update users set suspended = $2 where id = $1`, [id, !!p.suspended]);
+    if (p.suspended) await q(`delete from sessions where user_id = $1`, [id]);
+    return { toast: { text: p.suspended ? 'Account suspended and signed out.' : 'Account restored.', tone: 'ok' } };
+  },
+  async adminVerify(me: string, p: any) {
+    await requireAdmin(me);
+    await q(`update users set verified = $2 where id = $1`, [uuid(p.userId, 'user'), !!p.verified]);
+    return { toast: { text: p.verified ? 'Verified badge added.' : 'Verified badge removed.', tone: 'ok' } };
+  },
+  async adminReport(me: string, p: any) {
+    await requireAdmin(me);
+    const status = p.status === 'actioned' ? 'actioned' : p.status === 'dismissed' ? 'dismissed' : 'open';
+    await q(`update reports set status = $2 where id = $1`, [uuid(p.id), status]);
+  },
+} satisfies Record<string, (me: string, p: any) => Promise<Result | void>>);
+
 /** Runs one action for the signed-in user and adds level-up or achievement celebrations to the result. */
 export async function runAction(me: string, action: string, payload: unknown): Promise<Result> {
   const handler = handlers[action];

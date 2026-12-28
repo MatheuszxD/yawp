@@ -32,7 +32,7 @@ export default function ProfilePage() {
       <div className="relative px-5 pb-5">
         <div className="flex items-end justify-between">
           <motion.div className="-mt-12 rounded-full ring-4 ring-bg" initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>
-            <Avatar seed={user.seed} name={user.name} size={96} />
+            <Avatar seed={user.seed} name={user.name} src={user.avatar} size={96} />
           </motion.div>
           <div className="flex gap-2 pt-3">
             {isMe ? <Link href="/settings" className="btn-ghost">Edit profile</Link> : (

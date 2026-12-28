@@ -155,7 +155,7 @@ export default function Landing() {
         <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {MOCK_USERS.slice(0, 5).map((u, i) => (
             <motion.li key={u.id} className="card p-5" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: i * 0.07 }} whileHover={{ y: -6 }}>
-              <div className="flex items-center justify-between"><Avatar seed={u.seed} name={u.name} size={52} ring={i === 0} /><span className="num font-display text-4xl font-extrabold text-line">{i + 1}</span></div>
+              <div className="flex items-center justify-between"><Avatar seed={u.seed} name={u.name} src={u.avatar} size={52} ring={i === 0} /><span className="num font-display text-4xl font-extrabold text-line">{i + 1}</span></div>
               <p className="mt-3 truncate font-semibold">{u.name}</p>
               <p className="truncate text-sm text-dim">@{u.handle}</p>
               <p className="num mt-2 font-display text-xl font-bold">{u.points.toLocaleString()} <span className="text-sm font-normal text-dim">pts</span></p>

@@ -42,7 +42,7 @@ function Messages() {
           const last = c.messages[c.messages.length - 1];
           return (
             <button key={c.id} onClick={() => setActiveUser(c.userId)} className={clsx('flex w-full items-center gap-3 border-b border-line px-5 py-4 text-left transition hover:bg-surface', activeUser === c.userId && 'bg-surface')}>
-              <Avatar seed={u.seed} name={u.name} />
+              <Avatar seed={u.seed} name={u.name} src={u.avatar} />
               <span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-2"><b className="truncate">{u.name}</b><span className="shrink-0 text-xs text-dim">{timeAgo(last.createdAt)}</span></span>
                 <span className="block truncate text-sm text-dim">{last.fromMe && 'You: '}{last.text}</span>
@@ -58,7 +58,7 @@ function Messages() {
           <>
             <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
               <button className="btn-quiet !p-2 lg:hidden" onClick={() => setActiveUser(null)} aria-label="Back to conversations"><ArrowLeft size={18} /></button>
-              <Avatar seed={other.seed} name={other.name} size={36} />
+              <Avatar seed={other.seed} name={other.name} src={other.avatar} size={36} />
               <span><b>{other.name}</b><span className="block text-xs text-dim">@{other.handle}</span></span>
             </div>
             <div className="flex-1 space-y-2 overflow-y-auto p-5">

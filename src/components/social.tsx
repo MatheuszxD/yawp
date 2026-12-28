@@ -43,7 +43,7 @@ export function Composer({ autoFocus, onDone, placeholder = 'Say it loud' }: { a
 
   return (
     <div className="flex gap-3 border-b border-line p-5">
-      <Avatar seed={me.seed} name={me.name} />
+      <Avatar seed={me.seed} name={me.name} src={me.avatar} />
       <div className="min-w-0 flex-1">
         <textarea
           autoFocus={autoFocus} value={text} maxLength={MAX} rows={text.length > 90 ? 4 : 2} placeholder={placeholder} aria-label="Write a yawp"
@@ -137,7 +137,7 @@ export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
       onClick={() => !detail && router.push(`/post/${post.id}`)}
       className={clsx('relative flex gap-3 border-b border-line p-5 transition-colors', !detail && 'cursor-pointer hover:bg-surface/60')}
     >
-      <Link href={`/u/${author.handle}`} onClick={(e) => e.stopPropagation()} aria-label={`${author.name}'s profile`}><Avatar seed={author.seed} name={author.name} /></Link>
+      <Link href={`/u/${author.handle}`} onClick={(e) => e.stopPropagation()} aria-label={`${author.name}'s profile`}><Avatar seed={author.seed} name={author.name} src={author.avatar} /></Link>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <Link href={`/u/${author.handle}`} onClick={(e) => e.stopPropagation()} className="min-w-0 hover:underline"><UserLine user={author} /></Link>

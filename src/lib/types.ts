@@ -5,6 +5,8 @@ export interface User {
   id: string; handle: string; name: string; bio: string; seed: number; banner: number;
   level: number; reputation: number; followers: number; following: number;
   badges: string[]; joined: string; verified?: boolean; points: number;
+  /** Optional image URL. Falls back to the generated gradient avatar. */
+  avatar?: string;
 }
 
 export interface Post {

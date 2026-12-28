@@ -35,7 +35,7 @@ export default function SettingsPage() {
           <button className="btn-ghost absolute right-3 top-3 !bg-black/50 !text-white" onClick={() => updateProfile({ banner: Math.floor(Math.random() * 999) })}><Dices size={16} /> New banner</button>
         </div>
         <div className="-mt-20 mb-4 flex items-end gap-3 pl-4">
-          <span className="relative rounded-full ring-4 ring-bg"><Avatar seed={me.seed} name={name || me.name} size={76} /></span>
+          <span className="relative rounded-full ring-4 ring-bg"><Avatar seed={me.seed} name={name || me.name} src={me.avatar} size={76} /></span>
           <button className="btn-ghost relative" onClick={() => updateProfile({ seed: Math.floor(Math.random() * 999) })}><Dices size={16} /> New avatar</button>
         </div>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); updateProfile({ name: name.trim() || me.name, bio: bio.trim() }); toast('Profile saved.'); }}>

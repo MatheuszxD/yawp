@@ -77,7 +77,7 @@ function MeChip() {
   const lv = levelFromXp(xp);
   return (
     <Link href="/earn" className="card flex items-center gap-3 p-3 transition hover:border-accent">
-      <Avatar seed={me.seed} name={me.name} size={40} />
+      <Avatar seed={me.seed} name={me.name} src={me.avatar} size={40} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2 text-sm">
           <span className="truncate font-semibold">{me.name}</span>
@@ -124,7 +124,7 @@ function RightRail() {
           <h2 className="px-3 pb-1 pt-3 text-lg font-bold">Worth hearing</h2>
           {suggestions.map((u) => (
             <Link key={u.id} href={`/u/${u.handle}`} className="flex items-center gap-3 rounded-2xl px-3 py-2 transition hover:bg-raised">
-              <Avatar seed={u.seed} name={u.name} size={38} />
+              <Avatar seed={u.seed} name={u.name} src={u.avatar} size={38} />
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{u.name}</span><span className="block truncate text-xs text-dim">@{u.handle}</span></span>
               <FollowButton userId={u.id} small />
             </Link>

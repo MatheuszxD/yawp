@@ -12,7 +12,7 @@ const u = (id: string, handle: string, name: string, bio: string, seed: number, 
 export const MOCK_USERS: User[] = [
   u('u1', 'marisol', 'Marisol Vega', 'Field recordist. I post sounds you can read.', 11, 14, 96, 48200, 9120, ['og', 'top10'], true),
   u('u2', 'okonkwo', 'Dayo Okonkwo', 'Explains markets with kitchen metaphors.', 23, 12, 91, 31800, 8440, ['top10', 'builder'], true),
-  u('u3', 'tinybanger', 'tiny banger', 'One sentence. No notes.', 37, 11, 88, 27400, 7985, ['top10']),
+  { ...u('u3', 'tinybanger', 'tiny banger', 'One sentence. No notes.', 37, 11, 88, 27400, 7985, ['top10']), avatar: '/avatars/tinybanger.jpg' },
   u('u4', 'hanae', 'Hanae Mori-Lind', 'Type designer. Opinions about the letter g.', 41, 10, 93, 19650, 6610, ['og']),
   u('u5', 'rustbelt', 'Rust Belt Ray', 'Bike repair, union history, soup.', 58, 9, 85, 12100, 5320, ['streak30']),
   u('u6', 'solmate', 'Inês Carvalho', 'Solana dev. Ships on Fridays, regrets on Mondays.', 62, 9, 90, 15800, 5105, ['builder', 'mod'], true),

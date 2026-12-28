@@ -88,7 +88,7 @@ export function HeroDemo() {
           const on = liked.includes(p.id);
           return (
             <div key={p.id} className="flex gap-3 border-b border-line p-4 last:border-0">
-              <Avatar seed={u.seed} name={u.name} size={38} />
+              <Avatar seed={u.seed} name={u.name} src={u.avatar} size={38} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm"><b>{u.name}</b> <span className="text-dim">@{u.handle}</span></p>
                 <p className="mt-0.5 text-[.95rem] leading-snug">{p.text.replace(/\s#\w+/g, '')}</p>

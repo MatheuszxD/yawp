@@ -36,7 +36,7 @@ export default function NotificationsPage() {
             <motion.div key={n.id} layout initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
               <Link href={href} className={clsx('flex items-center gap-3 border-b border-line px-5 py-4 transition hover:bg-surface/60', !n.read && 'bg-yolk/[.06]')}>
                 <span className="relative">
-                  {actor ? <Avatar seed={actor.seed} name={actor.name} /> : <span className="grid h-11 w-11 place-items-center rounded-full bg-raised"><Megaphone size={18} /></span>}
+                  {actor ? <Avatar seed={actor.seed} name={actor.name} src={actor.avatar} /> : <span className="grid h-11 w-11 place-items-center rounded-full bg-raised"><Megaphone size={18} /></span>}
                   <span className={clsx('absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full ring-2 ring-bg', ICON[n.type].tone)}>{ICON[n.type].icon}</span>
                 </span>
                 <span className="min-w-0 flex-1 text-[.95rem]">{actor && <b>{actor.name} </b>}{n.text}</span>

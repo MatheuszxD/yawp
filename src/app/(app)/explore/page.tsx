@@ -62,7 +62,7 @@ function Explore() {
               <h2 className="mb-2 text-sm font-semibold text-dim">People</h2>
               {results.people.map((u) => (
                 <Link key={u.id} href={`/u/${u.handle}`} className="flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-surface">
-                  <Avatar seed={u.seed} name={u.name} />
+                  <Avatar seed={u.seed} name={u.name} src={u.avatar} />
                   <span className="min-w-0 flex-1"><UserLine user={u} /><span className="block truncate text-sm text-dim">{u.bio}</span></span>
                   <FollowButton userId={u.id} small />
                 </Link>

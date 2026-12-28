@@ -34,11 +34,18 @@ export function Logo({ size = 34 }: { size?: number }) {
   );
 }
 
-export function Avatar({ seed, name, size = 44, ring }: { seed: number; name: string; size?: number; ring?: boolean }) {
+export function Avatar({ seed, name, size = 44, ring, src }: { seed: number; name: string; size?: number; ring?: boolean; src?: string }) {
   const r = rng(seed);
   const h = Math.floor(r() * 360);
   const h2 = (h + 60 + Math.floor(r() * 120)) % 360;
   const rot = Math.floor(r() * 360);
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={src} alt="" width={size} height={size} style={{ width: size, height: size }}
+        className={clsx('shrink-0 rounded-full object-cover', ring && 'ring-2 ring-yolk ring-offset-2 ring-offset-bg')} />
+    );
+  }
   return (
     <span
       className={clsx('relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-display font-bold text-white', ring && 'ring-2 ring-yolk ring-offset-2 ring-offset-bg')}

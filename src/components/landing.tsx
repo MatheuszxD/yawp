@@ -5,9 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { ChevronDown, Heart, MessageCircle, Repeat2 } from 'lucide-react';
 import { REWARDS } from '@/lib/config';
-import { useStore } from '@/lib/store';
 import { estimatePayout, poolFor } from '@/lib/rewards';
-import { compact } from '@/lib/utils';
 import { Avatar, Meter } from './ui';
 
 /** Sound rings that follow the pointer. The hero's one piece of ambient motion. */
@@ -60,11 +58,14 @@ export function SoundField() {
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }
 
-/** A preview built from the latest real yawps. Likes here are local to the preview and are not saved. */
+/** Sample yawps for the landing page. These are illustrations, not real accounts, so they carry no engagement numbers. */
+const EXAMPLES = [
+  { id: 'ex-kofi', name: 'Kofi Mensah', handle: 'ledgerlad', avatar: '/avatars/kofi.jpg', text: 'A fee is a toll. The question worth asking is who collects it and whether the road gets repaired.' },
+  { id: 'ex-dayo', name: 'Dayo Okonkwo', handle: 'okonkwo', avatar: '/avatars/dayo.jpg', text: 'Liquidity is soup stock. Nobody orders it, nothing tastes right without it, and you only notice when the pot is empty.' },
+];
+
+/** An interactive preview of the feed. Likes here are local to the preview and are not saved. */
 export function HeroDemo() {
-  const all = useStore((s) => s.posts);
-  const users = useStore((s) => s.users);
-  const posts = all.filter((p) => !p.media && p.text && users[p.authorId]).slice(0, 3);
   const [liked, setLiked] = useState<string[]>([]);
   const [points, setPoints] = useState(0);
   const [floaters, setFloaters] = useState<{ id: number; key: string }[]>([]);
@@ -78,29 +79,27 @@ export function HeroDemo() {
       setTimeout(() => setFloaters((fs) => fs.filter((x) => x.id !== f.id)), 900);
     }
   };
-  if (posts.length === 0) return <div className="hidden lg:block" />;
   return (
     <div className="relative mx-auto w-full max-w-md">
       <motion.div className="card relative overflow-hidden shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)]" initial={{ rotate: 3, y: 40, opacity: 0 }} animate={{ rotate: 2, y: 0, opacity: 1 }} whileHover={{ rotate: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 16, delay: 0.3 }}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <span className="text-sm text-dim">Preview. Like a yawp to see points add up.</span>
+          <span className="text-sm text-dim">Example yawps. Like one to see points add up.</span>
           <motion.span key={points} initial={{ scale: 1.35 }} animate={{ scale: 1 }} className="num rounded-full bg-yolk px-3 py-1 text-sm font-bold text-night">{points} pts</motion.span>
         </div>
-        {posts.map((p) => {
-          const u = users[p.authorId];
+        {EXAMPLES.map((p) => {
           const on = liked.includes(p.id);
           return (
             <div key={p.id} className="flex gap-3 border-b border-line p-4 last:border-0">
-              <Avatar seed={u.seed} name={u.name} src={u.avatar} size={38} />
+              <Avatar seed={1} name={p.name} src={p.avatar} size={42} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm"><b>{u.name}</b> <span className="text-dim">@{u.handle}</span></p>
-                <p className="mt-0.5 text-[.95rem] leading-snug">{p.text.replace(/\s#\w+/g, '')}</p>
+                <p className="truncate text-sm"><b>{p.name}</b> <span className="text-dim">@{p.handle}</span></p>
+                <p className="mt-0.5 text-[.95rem] leading-snug">{p.text}</p>
                 <div className="mt-2 flex items-center gap-5 text-sm text-dim">
-                  <span className="flex items-center gap-1.5"><MessageCircle size={16} /><span className="num">{compact(p.comments)}</span></span>
-                  <span className="flex items-center gap-1.5"><Repeat2 size={16} /><span className="num">{compact(p.reposts)}</span></span>
+                  <MessageCircle size={16} aria-hidden />
+                  <Repeat2 size={16} aria-hidden />
                   <button onClick={() => like(p.id)} aria-pressed={on} aria-label="Like" className={clsx('relative flex items-center gap-1.5 rounded-full px-2 py-1 transition', on ? 'text-shout' : 'hover:text-ink')}>
                     <motion.span whileTap={{ scale: 0.6 }} animate={on ? { scale: [1, 1.5, 1] } : {}}><Heart size={16} fill={on ? 'currentColor' : 'none'} /></motion.span>
-                    <span className="num">{compact(p.likes + (on ? 1 : 0))}</span>
+                    <span className="num">{on ? 1 : 0}</span>
                     <AnimatePresence>
                       {floaters.filter((f) => f.key === p.id).map((f) => (
                         <motion.span key={f.id} className="num pointer-events-none absolute -top-2 left-6 whitespace-nowrap rounded-full bg-yolk px-2 py-0.5 text-xs font-bold text-night" initial={{ y: 0, opacity: 1 }} animate={{ y: -34, opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.85 }}>+{REWARDS.actions.like.points} pt</motion.span>

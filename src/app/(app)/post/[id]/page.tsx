@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { PostCard, UserLine } from '@/components/social';
+import { PostCard, UserLine, renderText } from '@/components/social';
 import { Avatar, Empty, PageHeader } from '@/components/ui';
 import { useMe, useStore } from '@/lib/store';
 import { timeAgo } from '@/lib/utils';
@@ -57,7 +57,7 @@ export default function PostPage() {
               <Link href={`/u/${a.handle}`}><Avatar seed={a.seed} name={a.name} src={a.avatar} size={36} /></Link>
               <div className="min-w-0">
                 <div className="flex items-center gap-2"><UserLine user={a} small /><span className="text-xs text-dim">{timeAgo(c.createdAt)}</span></div>
-                <p className="mt-0.5">{c.text}</p>
+                <p className="mt-0.5 whitespace-pre-wrap break-words">{renderText(c.text)}</p>
               </div>
             </motion.div>
           );

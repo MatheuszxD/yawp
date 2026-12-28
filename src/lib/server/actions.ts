@@ -62,6 +62,15 @@ async function notify(userId: string, type: string, actorId: string, postId: str
   await q(`insert into notifications (user_id, type, actor_id, post_id, body) values ($1, $2, $3, $4, $5)`, [userId, type, actorId, postId, body]);
 }
 
+/** Notifies people who are @mentioned. At most five per yawp or comment. */
+async function notifyMentions(me: string, postId: string, body: string, where: string) {
+  const handles = Array.from(new Set((body.match(/@[a-zA-Z0-9_]{3,20}/g) ?? []).map((h) => h.slice(1).toLowerCase()))).slice(0, 5);
+  for (const handle of handles) {
+    const u = await one(`select id from users where lower(handle) = $1 and not suspended`, [handle]);
+    if (u) await notify(u.id, 'comment', me, postId, `mentioned you in a ${where}`);
+  }
+}
+
 const authorOf = async (postId: string) => {
   const p = await one(`select author_id from posts where id = $1 and not hidden`, [postId]);
   if (!p) throw new Fail('That yawp no longer exists.');
@@ -95,6 +104,7 @@ const handlers: Record<string, (me: string, p: any) => Promise<Result | void>> =
        values ($1, $2, $3, $4, array(select jsonb_array_elements_text($5::jsonb)), $6) returning id`,
       [me, body, mediaId, mediaType, JSON.stringify(extractTags(body).slice(0, 8)), verdict.spamScore]);
     await award(me, 'post');
+    await notifyMentions(me, row!.id, body, 'yawp');
     return { id: row!.id, toast: { text: 'Posted. Points added to this week’s tally.', tone: 'reward' } };
   },
 
@@ -136,6 +146,7 @@ const handlers: Record<string, (me: string, p: any) => Promise<Result | void>> =
     // Very short comments are allowed but do not earn: "meaningful" has a floor.
     if (body.length >= 12) await award(me, 'comment');
     if (author !== me) { await notify(author, 'comment', me, postId, 'commented on your yawp'); await award(author, 'engagement', `comment:${me}:${postId}`); }
+    await notifyMentions(me, postId, body, 'comment');
   },
 
   async follow(me, p) {

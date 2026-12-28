@@ -2,6 +2,7 @@
 
 import { animate, motion, useInView, useReducedMotion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { rng } from '@/lib/utils';
 import type { Media } from '@/lib/types';
@@ -82,13 +83,31 @@ export function GenArt({ seed, animated, className }: { seed: number; animated?:
 }
 
 export function MediaView({ media }: { media: Media }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
   const frame = 'relative mt-3 overflow-hidden rounded-2xl border border-line bg-raised';
-  return media.type === 'video'
-    ? <div className={frame}><video src={media.url} controls playsInline preload="metadata" className="max-h-[32rem] w-full bg-black" onClick={(e) => e.stopPropagation()} /></div>
-    // eslint-disable-next-line @next/next/no-img-element
-    : <div className={frame}><img src={media.url} alt="Attached by the author" loading="lazy" className="max-h-[36rem] w-full object-cover" />
+  if (media.type === 'video') return <div className={frame}><video src={media.url} controls playsInline preload="metadata" className="max-h-[32rem] w-full bg-black" onClick={(e) => e.stopPropagation()} /></div>;
+  return (
+    <>
+      <button type="button" className={clsx(frame, 'block w-full cursor-zoom-in')} onClick={(e) => { e.stopPropagation(); setOpen(true); }} aria-label="View the image full size">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={media.url} alt="Attached by the author" loading="lazy" className="max-h-[36rem] w-full object-cover" />
         {media.type === 'gif' && <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">GIF</span>}
-      </div>;
+      </button>
+      {open && createPortal(
+        <div className="fixed inset-0 z-[85] grid cursor-zoom-out place-items-center bg-black/90 p-4" role="dialog" aria-label="Image" onClick={(e) => { e.stopPropagation(); setOpen(false); }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={media.url} alt="Attached by the author, full size" className="max-h-full max-w-full rounded-lg object-contain" />
+        </div>,
+        document.body,
+      )}
+    </>
+  );
 }
 
 export function CountUp({ value, decimals = 0, prefix = '', suffix = '', className }: { value: number; decimals?: number; prefix?: string; suffix?: string; className?: string }) {

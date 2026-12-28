@@ -97,11 +97,24 @@ export function BadgePill({ id }: { id: string }) {
   return <span className={clsx('rounded-full px-2.5 py-1 text-xs font-bold', tone)}>{b.label}</span>;
 }
 
-function renderText(text: string) {
-  return text.split(/(#[\p{L}\d_]+)/gu).map((part, i) =>
-    part.startsWith('#')
-      ? <Link key={i} href={`/explore?q=${encodeURIComponent(part)}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-accent hover:underline">{part}</Link>
-      : part);
+/** Turns #tags, @handles and web links inside a yawp into links. */
+export function renderText(text: string) {
+  return text.split(/(#[\p{L}\d_]+|@[a-zA-Z0-9_]{3,20}|https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/gu).map((part, i) => {
+    const stop = (e: React.MouseEvent) => e.stopPropagation();
+    if (part.startsWith('#')) return <Link key={i} href={`/explore?q=${encodeURIComponent(part)}`} onClick={stop} className="font-semibold text-accent hover:underline">{part}</Link>;
+    if (/^@[a-zA-Z0-9_]{3,20}$/.test(part)) return <Link key={i} href={`/u/${part.slice(1).toLowerCase()}`} onClick={stop} className="font-semibold text-accent hover:underline">{part}</Link>;
+    if (/^https?:\/\//.test(part)) return <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow" onClick={stop} className="break-all text-accent hover:underline">{part.replace(/^https?:\/\/(www\.)?/, '').slice(0, 42)}{part.replace(/^https?:\/\/(www\.)?/, '').length > 42 ? '…' : ''}</a>;
+    return part;
+  });
+}
+
+function Action({ icon, label, count, active, tone, onClick }: { icon: React.ReactNode; label: string; count?: number; active?: boolean; tone: string; onClick: (e: React.MouseEvent) => void }) {
+  return (
+    <button onClick={onClick} aria-label={label} aria-pressed={active} className={clsx('group flex items-center gap-1.5 rounded-full py-1.5 pr-3 text-sm transition', active ? tone : 'text-dim hover:text-ink')}>
+      <motion.span whileTap={{ scale: 0.7 }} className="grid h-8 w-8 place-items-center rounded-full transition group-hover:bg-raised">{icon}</motion.span>
+      {count !== undefined && <span className="num">{count > 0 ? compact(count) : ''}</span>}
+    </button>
+  );
 }
 
 const REASONS = ['Spam or bot activity', 'Scam or phishing', 'Harassment', 'Asks for seed phrases or keys', 'Something else'];
@@ -122,13 +135,6 @@ export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
   if (!author) return null;
   const guard = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); if (!meId) return router.push('/signup'); fn(); };
 
-  const Action = ({ icon, label, count, active, tone, onClick }: { icon: React.ReactNode; label: string; count?: number; active?: boolean; tone: string; onClick: (e: React.MouseEvent) => void }) => (
-    <button onClick={onClick} aria-label={label} aria-pressed={active} className={clsx('group flex items-center gap-1.5 rounded-full py-1.5 pr-3 text-sm transition', active ? tone : 'text-dim hover:text-ink')}>
-      <motion.span whileTap={{ scale: 0.7 }} className="grid h-8 w-8 place-items-center rounded-full transition group-hover:bg-raised">{icon}</motion.span>
-      {count !== undefined && <span className="num">{compact(count)}</span>}
-    </button>
-  );
-
   return (
     <article
       onClick={() => !detail && router.push(`/post/${post.id}`)}
@@ -138,7 +144,7 @@ export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <Link href={`/u/${author.handle}`} onClick={(e) => e.stopPropagation()} className="min-w-0 hover:underline"><UserLine user={author} /></Link>
-          <span className="shrink-0 text-sm text-dim">{timeAgo(post.createdAt)}</span>
+          <time className="shrink-0 text-sm text-dim" dateTime={new Date(post.createdAt).toISOString()} title={new Date(post.createdAt).toLocaleString()}>{timeAgo(post.createdAt)}</time>
           <div className="relative ml-auto">
             <button className="btn-quiet !p-1.5" onClick={(e) => { e.stopPropagation(); setMenu((m) => !m); }} aria-label="More options"><MoreHorizontal size={18} /></button>
             <AnimatePresence>
@@ -155,6 +161,17 @@ export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
         </div>
         <p className={clsx('mt-1 whitespace-pre-wrap break-words', detail ? 'font-display text-2xl leading-snug' : 'text-[1.02rem] leading-relaxed')}>{renderText(post.text)}</p>
         {post.media && <MediaView media={post.media} />}
+        {detail && (
+          <div className="mt-4 border-y border-line py-3 text-sm text-dim">
+            <time dateTime={new Date(post.createdAt).toISOString()}>{new Date(post.createdAt).toLocaleString(undefined, { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric', year: 'numeric' })}</time>
+            {(post.reposts > 0 || post.likes > 0) && (
+              <span className="num mt-2 flex gap-5">
+                {post.reposts > 0 && <span><b className="text-ink">{compact(post.reposts)}</b> {post.reposts === 1 ? 'repost' : 'reposts'}</span>}
+                {post.likes > 0 && <span><b className="text-ink">{compact(post.likes)}</b> {post.likes === 1 ? 'like' : 'likes'}</span>}
+              </span>
+            )}
+          </div>
+        )}
         <div className="-ml-2 mt-2 flex items-center justify-between sm:justify-start sm:gap-6">
           <Action label="Comment" tone="text-accent" count={post.comments} icon={<MessageCircle size={18} />} onClick={(e) => { e.stopPropagation(); router.push(`/post/${post.id}`); }} />
           <Action label="Repost" tone="text-mint" active={reposted} count={post.reposts} icon={<Repeat2 size={18} />} onClick={guard(() => toggleRepost(post.id))} />

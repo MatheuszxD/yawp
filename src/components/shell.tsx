@@ -154,6 +154,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const [compose, setCompose] = useState(false);
   const isPublic = PUBLIC.some((p) => path.startsWith(p));
+  const unread = useStore((s) => s.notifications.filter((n) => !n.read).length + s.conversations.reduce((a, c) => a + c.unread, 0));
+  useEffect(() => { document.title = unread > 0 ? `(${unread}) Yawp` : 'Yawp'; }, [unread, path]);
 
   useEffect(() => {
     if (ready && !loadError && !meId && !isPublic) router.replace('/login');

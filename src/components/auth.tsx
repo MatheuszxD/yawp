@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { Logo } from './ui';
+import { WalletAuthButton } from './wallet';
 
 export function AuthScreen({ mode }: { mode: 'signup' | 'login' }) {
   const router = useRouter();
@@ -54,13 +55,30 @@ export function AuthScreen({ mode }: { mode: 'signup' | 'login' }) {
               </label>
             </>
           )}
-          <label className="block text-sm text-dim">Email<input className="input mt-1" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
+          {mode === 'signup'
+            ? <label className="block text-sm text-dim">Email<input className="input mt-1" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
+            : <label className="block text-sm text-dim">Email or username<input className="input mt-1" type="text" required value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} autoComplete="username" autoCapitalize="none" spellCheck={false} /></label>}
           <label className="block text-sm text-dim">Password<input ref={password} className="input mt-1" type="password" required minLength={8} onChange={() => setError(null)} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /></label>
           {/* Honeypot: hidden from people, tempting to bots. */}
           <input tabIndex={-1} aria-hidden autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" name="website" />
           {error && <p className="text-sm text-shout" role="alert">{error}</p>}
           <button className="btn-primary w-full !py-3.5 text-base" disabled={busy}>{busy ? 'One moment' : mode === 'signup' ? 'Create account' : 'Log in'}</button>
         </form>
+
+        <div className="my-5 flex items-center gap-3 text-xs text-dim"><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>
+        <WalletAuthButton
+          mode={mode}
+          onError={setError}
+          onDone={() => router.push('/feed')}
+          profile={() => {
+            if (mode === 'login') return {};
+            if (!name.trim()) { setError('Enter a display name first, then sign up with your wallet.'); return null; }
+            if (!/^[a-z0-9_]{3,20}$/i.test(handle)) { setError('Pick a handle first: 3 to 20 letters, numbers or underscores.'); return null; }
+            setError(null);
+            return { name, handle, website: trap, elapsed: Date.now() - started.current };
+          }}
+        />
+        {mode === 'signup' && <p className="mt-2 text-center text-xs text-dim">With a wallet you only need a display name and a handle. No email or password.</p>}
 
         <p className="mt-5 text-center text-sm text-dim">
           {mode === 'signup' ? <>Already on Yawp? <Link href="/login" className="font-semibold text-accent hover:underline">Log in</Link></> : <>New here? <Link href="/signup" className="font-semibold text-accent hover:underline">Create an account</Link></>}

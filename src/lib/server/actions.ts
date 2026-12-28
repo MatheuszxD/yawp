@@ -5,6 +5,7 @@ import { levelFromXp, reputationMultiplier } from '../rewards';
 import type { ActionKind, Burst, Post } from '../types';
 import { extractTags } from '../utils';
 import { one, q } from './db';
+import { checkChallenge, userByWallet } from './wallet';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export class Fail extends Error {}
@@ -201,10 +202,18 @@ const handlers: Record<string, (me: string, p: any) => Promise<Result | void>> =
   },
 
   async wallet(me, p) {
-    const address = p.address == null ? null : String(p.address);
-    // Public key only: base58, 32 to 44 characters.
-    if (address !== null && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) throw new Fail('That is not a valid Solana address.');
-    await q(`update users set wallet = $2 where id = $1`, [me, address]);
+    if (p.address == null) {
+      const u = await one(`select pass_hash from users where id = $1`, [me]);
+      if (!u?.pass_hash) throw new Fail('This wallet is the only way to log in to your account, so it cannot be removed.');
+      await q(`update users set wallet = null where id = $1`, [me]);
+      return { toast: { text: 'Wallet removed from your account.', tone: 'ok' } };
+    }
+    // Linking needs a signature, so nobody can attach a wallet they do not control.
+    if ((await checkChallenge(p.address, p.nonce, p.signature)) !== 'link') throw new Fail('The wallet signature could not be verified. Try again.');
+    const owner = await userByWallet(p.address);
+    if (owner && owner.id !== me) throw new Fail('That wallet is already linked to another account.');
+    await q(`update users set wallet = $2 where id = $1`, [me, p.address]);
+    return { toast: { text: 'Wallet linked. You can now log in with it.', tone: 'ok' } };
   },
 
   async report(me, p) {

@@ -31,6 +31,17 @@ create table if not exists users (
 create unique index if not exists users_handle_key on users (lower(handle));
 create unique index if not exists users_email_key on users (lower(email)) where email is not null;
 
+create unique index if not exists users_wallet_key on users (wallet) where wallet is not null;
+
+-- One-time messages for wallets to sign (log in, sign up, link).
+create table if not exists wallet_nonces (
+  nonce text primary key,
+  address text not null,
+  purpose text not null,
+  message text not null,
+  expires_at timestamptz not null
+);
+
 create table if not exists sessions (
   token_hash text primary key,
   user_id uuid not null references users on delete cascade,

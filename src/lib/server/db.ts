@@ -30,8 +30,13 @@ async function connect(): Promise<Query> {
   // First run against an empty database: create the tables and the official account.
   const [{ ready }] = await run(`select to_regclass('public.reports') is not null as ready`);
   if (!ready) for (const statement of STATEMENTS) await run(statement);
-  // Columns added after the first release. Each line is safe to repeat.
-  await run(`alter table users add column if not exists is_admin boolean not null default false`);
+  // Changes made after the first release. Every statement is safe to repeat.
+  const [{ current }] = await run(`select to_regclass('public.wallet_nonces') is not null as current`);
+  if (!current) {
+    await run(`alter table users add column if not exists is_admin boolean not null default false`);
+    await run(`create table if not exists wallet_nonces (nonce text primary key, address text not null, purpose text not null, message text not null, expires_at timestamptz not null)`);
+    await run(`create unique index if not exists users_wallet_key on users (wallet) where wallet is not null`);
+  }
   return run;
 }
 

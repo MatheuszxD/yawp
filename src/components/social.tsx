@@ -1,0 +1,200 @@
+'use client';
+
+import { AnimatePresence, motion } from 'framer-motion';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import clsx from 'clsx';
+import { BadgeCheck, Bookmark, Clapperboard, Flag, Heart, ImageIcon, MessageCircle, MoreHorizontal, Repeat2, Sticker, VolumeX, X } from 'lucide-react';
+import { useMe, useStore } from '@/lib/store';
+import type { Media, Post, User } from '@/lib/types';
+import { compact, timeAgo } from '@/lib/utils';
+import { BADGES } from '@/lib/gamification';
+import { Modal } from './overlays';
+import { Avatar, GenArt, MediaView } from './ui';
+
+const MAX = 500;
+const GIF_SEEDS = [201, 202, 203, 204, 205, 206];
+
+export function Composer({ autoFocus, onDone, placeholder = 'Say it loud' }: { autoFocus?: boolean; onDone?: () => void; placeholder?: string }) {
+  const me = useMe();
+  const createPost = useStore((s) => s.createPost);
+  const toast = useStore((s) => s.toast);
+  const [text, setText] = useState('');
+  const [media, setMedia] = useState<Media | undefined>();
+  const [gifs, setGifs] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const [accept, setAccept] = useState('image/*');
+  if (!me) return null;
+
+  const pick = (kind: 'image' | 'video') => { setAccept(kind === 'image' ? 'image/*' : 'video/*'); setTimeout(() => file.current?.click(), 0); };
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 25 * 1024 * 1024) return toast('That file is over 25 MB. Pick a smaller one.', 'warn');
+    setMedia({ type: f.type.startsWith('video') ? 'video' : f.type === 'image/gif' ? 'gif' : 'image', url: URL.createObjectURL(f) });
+  };
+  const submit = () => {
+    if (!text.trim() && !media) return;
+    if (createPost(text, media)) { setText(''); setMedia(undefined); setGifs(false); onDone?.(); }
+  };
+  const left = MAX - text.length;
+
+  return (
+    <div className="flex gap-3 border-b border-line p-5">
+      <Avatar seed={me.seed} name={me.name} />
+      <div className="min-w-0 flex-1">
+        <textarea
+          autoFocus={autoFocus} value={text} maxLength={MAX} rows={text.length > 90 ? 4 : 2} placeholder={placeholder} aria-label="Write a yawp"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(); }}
+          className="w-full resize-none bg-transparent pt-2 font-display text-xl placeholder:text-dim/60 focus:outline-none"
+        />
+        {media && (
+          <div className="relative">
+            <MediaView media={media} />
+            <button className="absolute right-3 top-6 grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white" onClick={() => setMedia(undefined)} aria-label="Remove attachment"><X size={16} /></button>
+          </div>
+        )}
+        <AnimatePresence>
+          {gifs && (
+            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {GIF_SEEDS.map((s) => (
+                  <button key={s} className="aspect-video overflow-hidden rounded-xl border border-line transition hover:scale-[1.03]" onClick={() => { setMedia({ type: 'gif', seed: s }); setGifs(false); }} aria-label="Attach this demo GIF">
+                    <GenArt seed={s} animated />
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-dim">Demo GIFs generated in the browser. Connect a GIF provider to replace them.</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <div className="mt-3 flex items-center gap-1">
+          <input ref={file} type="file" accept={accept} hidden onChange={onFile} />
+          <button className="btn-quiet !p-2" onClick={() => pick('image')} aria-label="Attach an image"><ImageIcon size={18} /></button>
+          <button className="btn-quiet !p-2" onClick={() => pick('video')} aria-label="Attach a video"><Clapperboard size={18} /></button>
+          <button className={clsx('btn-quiet !p-2', gifs && '!text-accent')} onClick={() => setGifs((g) => !g)} aria-label="Attach a GIF"><Sticker size={18} /></button>
+          <span className={clsx('num ml-auto text-xs', left < 40 ? 'text-shout' : 'text-dim')}>{left}</span>
+          <button className="btn-primary" disabled={!text.trim() && !media} onClick={submit}>Post</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function UserLine({ user, small }: { user: User; small?: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span className={clsx('truncate font-semibold', small && 'text-sm')}>{user.name}</span>
+      {user.verified && <BadgeCheck size={15} className="shrink-0 text-accent" aria-label="Verified" />}
+      <span className="num shrink-0 rounded-full bg-raised px-1.5 py-0.5 text-[10px] font-bold text-dim">Lv {user.level}</span>
+      <span className="truncate text-sm text-dim">@{user.handle}</span>
+    </span>
+  );
+}
+
+export function BadgePill({ id }: { id: string }) {
+  const b = BADGES[id];
+  if (!b) return null;
+  const tone = { yolk: 'bg-yolk text-night', shout: 'bg-shout text-white', mint: 'bg-mint text-night' }[b.tone];
+  return <span className={clsx('rounded-full px-2.5 py-1 text-xs font-bold', tone)}>{b.label}</span>;
+}
+
+function renderText(text: string) {
+  return text.split(/(#[\p{L}\d_]+)/gu).map((part, i) =>
+    part.startsWith('#')
+      ? <Link key={i} href={`/explore?q=${encodeURIComponent(part)}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-accent hover:underline">{part}</Link>
+      : part);
+}
+
+const REASONS = ['Spam or bot activity', 'Scam or phishing', 'Harassment', 'Asks for seed phrases or keys', 'Something else'];
+
+export function PostCard({ post, detail }: { post: Post; detail?: boolean }) {
+  const router = useRouter();
+  const author = useStore((s) => s.users[post.authorId]);
+  const liked = useStore((s) => s.liked.includes(post.id));
+  const reposted = useStore((s) => s.reposted.includes(post.id));
+  const saved = useStore((s) => s.bookmarked.includes(post.id));
+  const meId = useStore((s) => s.meId);
+  const { toggleLike, toggleRepost, toggleBookmark, toggleMute, report } = useStore.getState();
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [pop, setPop] = useState(0);
+  if (!author) return null;
+  const guard = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); if (!meId) return router.push('/signup'); fn(); };
+
+  const Action = ({ icon, label, count, active, tone, onClick }: { icon: React.ReactNode; label: string; count?: number; active?: boolean; tone: string; onClick: (e: React.MouseEvent) => void }) => (
+    <button onClick={onClick} aria-label={label} aria-pressed={active} className={clsx('group flex items-center gap-1.5 rounded-full py-1.5 pr-3 text-sm transition', active ? tone : 'text-dim hover:text-ink')}>
+      <motion.span whileTap={{ scale: 0.7 }} className="grid h-8 w-8 place-items-center rounded-full transition group-hover:bg-raised">{icon}</motion.span>
+      {count !== undefined && <span className="num">{compact(count)}</span>}
+    </button>
+  );
+
+  return (
+    <article
+      onClick={() => !detail && router.push(`/post/${post.id}`)}
+      className={clsx('relative flex gap-3 border-b border-line p-5 transition-colors', !detail && 'cursor-pointer hover:bg-surface/60')}
+    >
+      <Link href={`/u/${author.handle}`} onClick={(e) => e.stopPropagation()} aria-label={`${author.name}'s profile`}><Avatar seed={author.seed} name={author.name} /></Link>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <Link href={`/u/${author.handle}`} onClick={(e) => e.stopPropagation()} className="min-w-0 hover:underline"><UserLine user={author} /></Link>
+          <span className="shrink-0 text-sm text-dim">{timeAgo(post.createdAt)}</span>
+          <div className="relative ml-auto">
+            <button className="btn-quiet !p-1.5" onClick={(e) => { e.stopPropagation(); setMenu((m) => !m); }} aria-label="More options"><MoreHorizontal size={18} /></button>
+            <AnimatePresence>
+              {menu && (
+                <motion.div initial={{ opacity: 0, scale: 0.9, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} className="card absolute right-0 top-9 z-10 w-52 origin-top-right overflow-hidden p-1 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                  <button className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm hover:bg-raised" onClick={() => { setMenu(false); setReporting(true); }}><Flag size={16} /> Report this yawp</button>
+                  {post.authorId !== meId && <button className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm hover:bg-raised" onClick={() => { toggleMute(author.id); setMenu(false); }}><VolumeX size={16} /> Mute @{author.handle}</button>}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+        <p className={clsx('mt-1 whitespace-pre-wrap break-words', detail ? 'font-display text-2xl leading-snug' : 'text-[1.02rem] leading-relaxed')}>{renderText(post.text)}</p>
+        {post.media && <MediaView media={post.media} />}
+        <div className="-ml-2 mt-2 flex items-center justify-between sm:justify-start sm:gap-6">
+          <Action label="Comment" tone="text-accent" count={post.comments} icon={<MessageCircle size={18} />} onClick={(e) => { e.stopPropagation(); router.push(`/post/${post.id}`); }} />
+          <Action label="Repost" tone="text-mint" active={reposted} count={post.reposts} icon={<Repeat2 size={18} />} onClick={guard(() => toggleRepost(post.id))} />
+          <span className="relative">
+            <Action label="Like" tone="text-shout" active={liked} count={post.likes} icon={<Heart size={18} fill={liked ? 'currentColor' : 'none'} />} onClick={guard(() => { if (!liked) setPop((p) => p + 1); toggleLike(post.id); })} />
+            <AnimatePresence>
+              {pop > 0 && <motion.span key={pop} className="pointer-events-none absolute left-0 top-0 h-8 w-8 rounded-full border-2 border-shout" initial={{ scale: 0.6, opacity: 1 }} animate={{ scale: 2.4, opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.55 }} />}
+            </AnimatePresence>
+          </span>
+          <Action label={saved ? 'Remove bookmark' : 'Bookmark'} tone="text-accent" active={saved} icon={<Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />} onClick={guard(() => toggleBookmark(post.id))} />
+        </div>
+      </div>
+      <Modal open={reporting} onClose={() => setReporting(false)} title="Report this yawp">
+        <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
+          {REASONS.map((r) => (
+            <button key={r} className="w-full rounded-2xl border border-line px-4 py-3 text-left text-sm transition hover:bg-raised" onClick={() => { report('post', post.id, r); setReporting(false); }}>{r}</button>
+          ))}
+          <p className="pt-2 text-xs text-dim">Reports go to the moderation queue. Accounts confirmed as bots lose their points for the week.</p>
+        </div>
+      </Modal>
+    </article>
+  );
+}
+
+export function FollowButton({ userId, small }: { userId: string; small?: boolean }) {
+  const router = useRouter();
+  const meId = useStore((s) => s.meId);
+  const on = useStore((s) => s.following.includes(userId));
+  const toggle = useStore((s) => s.toggleFollow);
+  if (userId === meId) return null;
+  return (
+    <button onClick={(e) => { e.stopPropagation(); e.preventDefault(); meId ? toggle(userId) : router.push('/signup'); }} className={clsx(on ? 'btn-ghost' : 'btn-primary', small && '!px-4 !py-1.5')}>
+      {on ? 'Following' : 'Follow'}
+    </button>
+  );
+}
+
+export function useVisiblePosts() {
+  const posts = useStore((s) => s.posts);
+  const muted = useStore((s) => s.muted);
+  return muted.length ? posts.filter((p) => !muted.includes(p.authorId)) : posts;
+}
